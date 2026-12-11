@@ -606,3 +606,39 @@ html:not(.dark) .dark-only {
   border-color: var(--vp-button-brand-border);
 }
 .demo-btn.brand:hover { background: var(--vp-button-brand-hover-bg); border-color: var(--vp-button-brand-hover-border); }
+
+/* the user guide's "More about ..." sections (<details class="more"> in the firmware's docs/guide) */
+.vp-doc details.more {
+  margin: 16px 0 24px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 10px;
+  background: var(--vp-c-bg-soft);
+}
+.vp-doc details.more > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  font-weight: 600;
+  color: var(--vp-c-brand-1);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.vp-doc details.more > summary::-webkit-details-marker { display: none; }
+.vp-doc details.more > summary::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.2s;
+  flex: none;
+}
+.vp-doc details.more[open] > summary::before { transform: rotate(45deg); }
+.vp-doc details.more > summary:hover { color: var(--vp-c-brand-2); }
+.vp-doc details.more[open] > summary { border-bottom: 1px solid var(--vp-c-divider); }
+.vp-doc details.more > :not(summary) { margin-left: 16px; margin-right: 16px; }
+.vp-doc details.more > :last-child { margin-bottom: 16px; }
+.vp-doc details.more table { background: var(--vp-c-bg); }
