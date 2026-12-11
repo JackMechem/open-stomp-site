@@ -134,56 +134,88 @@ function pair(p: { a: string; b: string }, on: boolean, e?: PointerEvent) {
 const FEET = { a: "fsl", b: "fsr" };
 const both = (on: boolean, e?: PointerEvent) => pair(FEET, on, e);
 
-// ---- the edit knob: drag (or wheel, or arrow keys) to turn it, tap or hold to press it ------------------------------
-let knob: { id: number; x: number; y: number; acc: number; turned: boolean; t: number; timer: any } | null = null;
+// ---- the knobs: turned by going round them (the cap follows the pointer), or by the wheel or the arrow keys --------
+// The pointer's angle about the knob's centre: 0 at the top, clockwise. (Close to the centre the angle jumps about,
+// so moves there don't count.)
+function angleAt(k: { cx: number; cy: number }, e: PointerEvent) {
+  const dx = e.clientX - k.cx, dy = e.clientY - k.cy;
+  return Math.hypot(dx, dy) < 8 * scale.value ? null : (Math.atan2(dx, -dy) * 180) / Math.PI;
+}
+const swing = (a: number, b: number) => ((b - a + 540) % 360) - 180;   // b - a, the short way round
+function grab(e: PointerEvent) {
+  const r = (e.currentTarget as Element).getBoundingClientRect(), k = { cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+  return { id: e.pointerId, ...k, x: e.clientX, y: e.clientY, a: angleAt(k, e) };
+}
+
+// The edit knob: one step per 15 degrees, as its detents. A press is the knob let go without moving (a tap), or held
+// still: after HOLD_START it goes down and stays down until let go (the firmware's own hold time counts from there).
+// Once it has moved it only turns; once it is down it only presses.
+const STEP = 15, STILL = 4, HOLD_START = 400;
+let knob: (ReturnType<typeof grab> & { acc: number; turned: boolean; timer: any }) | null = null;
 function turn(n: number) {
   if (!n || !pedal) return;
   pedal._sim_turn(n);
-  editAngle.value += n * 15;
+  editAngle.value += n * STEP;
 }
 function knobDown(e: PointerEvent) {
   e.preventDefault();
   capture(e);
-  knob = { id: e.pointerId, x: e.clientX, y: e.clientY, acc: 0, turned: false, t: performance.now(), timer: null };
-  knob.timer = setTimeout(() => knob && !knob.turned && pin("edit", true), 140); // still: a press (held: a hold)
+  knob = { ...grab(e), acc: 0, turned: false, timer: null };
+  knob.timer = setTimeout(() => knob && !knob.turned && pin("edit", true), HOLD_START);
 }
 function knobMove(e: PointerEvent) {
-  if (!knob || e.pointerId !== knob.id) return;
-  const d = (e.clientX - knob.x) - (e.clientY - knob.y); // right or up: clockwise
-  knob.x = e.clientX; knob.y = e.clientY;
-  if (down.value.edit) return;
-  knob.acc += d / scale.value;
-  const steps = Math.trunc(knob.acc / 14);
-  if (steps) { knob.turned = true; knob.acc -= steps * 14; turn(steps); }
+  if (!knob || e.pointerId !== knob.id || down.value.edit) return;
+  if (!knob.turned && Math.hypot(e.clientX - knob.x, e.clientY - knob.y) < STILL) return;
+  if (!knob.turned) { knob.turned = true; clearTimeout(knob.timer); }
+  const a = angleAt(knob, e);
+  if (a === null) return;
+  if (knob.a !== null) knob.acc += swing(knob.a, a);
+  knob.a = a;
+  const steps = Math.trunc(knob.acc / STEP + Math.sign(knob.acc) * 1e-6);   // (90 degrees: 6 steps, not 5.99)
+  if (steps) { knob.acc -= steps * STEP; turn(steps); }
 }
 function knobUp(e: PointerEvent) {
   if (!knob || e.pointerId !== knob.id) return;
   clearTimeout(knob.timer);
   if (down.value.edit) pin("edit", false);
-  else if (!knob.turned) { pin("edit", true); setTimeout(() => pin("edit", false), 60); } // a quick tap
+  else if (!knob.turned && e.type === "pointerup") { pin("edit", true); setTimeout(() => pin("edit", false), 60); } // a tap
   knob = null;
 }
-function knobWheel(e: WheelEvent) {
+// the wheel: a mouse's notch (a big delta) one step; a touchpad's small deltas add up to one
+let wheelAcc = 0, wheelAt = 0;
+function wheelSteps(e: WheelEvent, size = 40) {
   e.preventDefault();
-  turn(e.deltaY < 0 ? 1 : -1);
+  const d = -(e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY), now = performance.now();
+  if (now - wheelAt > 250) wheelAcc = 0;
+  wheelAt = now;
+  if (Math.abs(d) >= size) { wheelAcc = 0; return Math.sign(d); }
+  wheelAcc += d;
+  const n = Math.trunc(wheelAcc / size);
+  wheelAcc -= n * size;
+  return n;
 }
+function knobWheel(e: WheelEvent) { turn(wheelSteps(e)); }
 
 // ---- the master knob and the expression pedal: ADC readings -------------------------------------------------------
+// The master knob turns through 270 degrees (min at -135, max at +135), the cap following the pointer.
 function setMaster(v: number) {
   master.value = Math.min(1, Math.max(0, v));
   pedal?._sim_adc(MASTER_CH[model.value], Math.round(master.value * 4095));
 }
-let mdrag: { id: number; y: number; x: number } | null = null;
+let mdrag: ReturnType<typeof grab> | null = null;
 function masterDown(e: PointerEvent) {
   e.preventDefault();
   capture(e);
-  mdrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  mdrag = grab(e);
 }
 function masterMove(e: PointerEvent) {
   if (!mdrag || e.pointerId !== mdrag.id) return;
-  setMaster(master.value + ((e.clientX - mdrag.x) - (e.clientY - mdrag.y)) / scale.value / 160);
-  mdrag.x = e.clientX; mdrag.y = e.clientY;
+  const a = angleAt(mdrag, e);
+  if (a === null) return;
+  if (mdrag.a !== null) setMaster(master.value + swing(mdrag.a, a) / 270);
+  mdrag.a = a;
 }
+function masterWheel(e: WheelEvent) { setMaster(master.value + wheelSteps(e) * 0.04); }
 function setExp(v: number) {
   expPos.value = Math.min(1, Math.max(0, v));
   pedal?._sim_adc(3, Math.round(960 + expPos.value * (3376 - 960)));   // heel .. toe (the firmware's calibration)
@@ -360,7 +392,7 @@ onBeforeUnmount(() => {
           <div class="pd-keys" style="left: 430px; top: 161px"><kbd>&larr;</kbd><kbd>&rarr;</kbd><kbd>Enter</kbd></div>
           <div class="pd-knob pd-master" style="left: 540px; top: 92px"
                @pointerdown="masterDown" @pointermove="masterMove" @pointerup="mdrag = null" @pointercancel="mdrag = null"
-               @wheel.prevent="setMaster(master + ($event.deltaY < 0 ? 0.04 : -0.04))">
+               @wheel="masterWheel">
             <div class="pd-knob-cap" :style="{ transform: `rotate(${-135 + 270 * master}deg)` }"><i /></div>
           </div>
           <div class="pd-label" style="left: 540px; top: 146px">MASTER</div>
@@ -415,7 +447,7 @@ onBeforeUnmount(() => {
           </div>
           <div class="pd-knob pd-master pd-knob-sm" style="left: 76px; top: 128px"
                @pointerdown="masterDown" @pointermove="masterMove" @pointerup="mdrag = null" @pointercancel="mdrag = null"
-               @wheel.prevent="setMaster(master + ($event.deltaY < 0 ? 0.04 : -0.04))">
+               @wheel="masterWheel">
             <div class="pd-knob-cap" :style="{ transform: `rotate(${-135 + 270 * master}deg)` }"><i /></div>
           </div>
           <svg class="pd-icon" style="left: 76px; top: 184px" viewBox="0 0 24 24" aria-label="Volume">
