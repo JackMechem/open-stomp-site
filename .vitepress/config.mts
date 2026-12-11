@@ -56,6 +56,15 @@ const syncs: Record<string, () => void> = {
   [join(MANAGER, "docs")]: () => {
     copyDocs(join(MANAGER, "docs"), join(SITE, "manager"));
     changelog(MANAGER, "open-stomp-manager", join(SITE, "manager", "changelog.md"));
+    // until a Manager with Open Stomp support is out, the firmware's guide links here: a stand-in
+    if (!existsSync(join(MANAGER, "docs", "open-stomp.md")))
+      writeFileSync(
+        join(SITE, "manager", "open-stomp.md"),
+        "# Open Stomp firmware\n\nOpen Stomp Manager 0.11, the first version that installs and edits the " +
+          "[Open Stomp firmware](/firmware/), isn't out yet. This page will tell you how to use it.\n\n" +
+          "Until then the firmware installs from the command line (Linux): see " +
+          "[the README](https://github.com/JackMechem/open-stomp-firmware#from-the-command-line-linux-advanced).\n",
+      );
   },
   [join(LIB, "docs")]: () => {
     for (const d of ["library", "protocol", "nam"]) copyDocs(join(LIB, "docs", d), join(SITE, d));
