@@ -5,11 +5,15 @@
 // read it; the knob's encoder steps its two pins; the lights are the outputs it drives. Files in public/demo:
 // pedal.js + pedal.wasm (the build) and demo-flash.bin (the flash: the user guide's presets, made-up model names).
 //
-// One firmware per page load: it keeps running (paused) when the page is left, and carries on when it is opened again.
-let pedal: any = null;
-let starting: Promise<any> | null = null;
+// One firmware at a time: it keeps running (paused) when the page is left, and carries on when it is opened again.
+// Choosing another pedal ends it (sim_quit) and starts the build again as that model: the firmware reads its model
+// from the flash ("BOOT JME=n" at 0x10000, expr.h model_read) and sets its pins to match, as on the hardware.
+export type Model = "full" | "lite" | "tiny";
+const JME: Record<Model, string> = { full: "1", lite: "2", tiny: "3" };
+let pedal: any = null, pedalModel = "";
+let starting: Promise<any> | null = null, startingModel = "";
 
-async function startPedal(base: string) {
+async function startPedal(base: string, model: Model) {
   // demo.json names the files' version (firmware sim/publish.sh): every file is loaded with it, so a browser's cache
   // never mixes an older build with a newer one
   const v = (await (await fetch(`${base}demo/demo.json`, { cache: "no-cache" })).json()).files;
@@ -24,23 +28,45 @@ async function startPedal(base: string) {
     const off = raw[i] | (raw[i + 1] << 8) | (raw[i + 2] << 16) | (raw[i + 3] << 24);
     M.HEAPU8.set(raw.subarray(i + 4, i + 4100), flash + off);
   }
-  for (const p of Object.values(PINS)) M._sim_pin(p[0], p[1], 0); // every button released
+  M.HEAPU8[flash + 0x10009] = JME[model].charCodeAt(0);              // "BOOT JME=n": the model
+  if (model === "tiny") M._sim_enc(1, 21, 17);                       // the Tiny's knob: GPIO1_21 (A), GPIO1_17 (B)
+  for (const p of Object.values(PINS[model])) M._sim_pin(p[0], p[1], 0); // every button released
   M._sim_start();
   M.callMain([]);
   pedal = M;
+  pedalModel = model;
   return M;
 }
+async function pedalFor(base: string, model: Model) {
+  if (pedal && pedalModel === model) return pedal;
+  if (starting && startingModel === model) return starting;
+  if (starting) await starting.catch(() => {});                      // (another model still starting: it ends below)
+  if (pedal && pedalModel === model) return pedal;
+  if (pedal) { pedal._sim_quit(); pedal = null; pedalModel = ""; }
+  startingModel = model;
+  starting = startPedal(base, model).finally(() => { starting = null; });
+  return starting;
+}
 
-// [GPIO port, bit] of each input on the full Dual Stomp (firmware/apps/v7-ui/main.c, include/rt.h, expr.h)
-const PINS: Record<string, [number, number]> = {
+// [GPIO port, bit] of each input (firmware/apps/v7-ui/main.c, include/rt.h, expr.h; the Tiny: main.c tiny_setup)
+const DUAL: Record<string, [number, number]> = {
   fsl: [1, 20], fsr: [1, 19], edit: [2, 24], home: [2, 2], sys: [3, 26], save: [2, 1], geq: [2, 0],
   gate: [2, 31], od: [2, 22], amp: [2, 25], cab: [2, 21], eq: [1, 18], mod: [1, 22], dly: [1, 16], rev: [2, 30],
-  toe: [1, 15],
 };
+const PINS: Record<Model, Record<string, [number, number]>> = {
+  full: { ...DUAL, toe: [1, 15] },
+  lite: DUAL,
+  tiny: { fsl: [1, 14], fsr: [1, 19], edit: [1, 20] },
+};
+// the master knob's ADC input
+const MASTER_CH: Record<Model, number> = { full: 1, lite: 1, tiny: 12 };
+export const MODELS: { id: Model; name: string }[] = [
+  { id: "full", name: "Dual Stomp" }, { id: "lite", name: "Dual Stomp Lite" }, { id: "tiny", name: "Tiny Stomp" },
+];
 </script>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { withBase } from "vitepress";
 
 // the module buttons: name, label, x (stage units), light [port, bit, lit when high]
@@ -59,12 +85,17 @@ const FS = [
   { id: "fsr", x: 410, blue: [2, 9], yellow: [2, 11] },
 ];
 
-const W = 900, H = 460, BODY = 600;
+const W = 900, H = 460, BODY = 600, TINY_W = 480, TINY_H = 410;
+const model = ref<Model>("full");
+const dual = computed(() => model.value !== "tiny");
 const wrap = ref<HTMLElement | null>(null);
 const stage = ref<HTMLElement | null>(null);
 const canvas = ref<HTMLCanvasElement | null>(null);
 const scale = ref(1);
-const compact = ref(false); // narrow: no expression pedal drawn (a slider below instead)
+const compact = ref(false); // narrow: the full Dual Stomp without its expression pedal drawn (a slider below instead)
+const stageW = computed(() => (model.value === "tiny" ? TINY_W : model.value === "lite" || compact.value ? BODY : W));
+const stageH = computed(() => (model.value === "tiny" ? TINY_H : H));
+const offset = ref(0);
 const state = ref<"loading" | "running" | "failed">("loading");
 const failure = ref("");
 const editAngle = ref(0);
@@ -82,7 +113,8 @@ function capture(e: PointerEvent) {   // (the moves and the release come here, w
 }
 function pin(id: string, low: boolean) {
   down.value = { ...down.value, [id]: low };
-  if (pedal) pedal._sim_pin(PINS[id][0], PINS[id][1], low ? 1 : 0);
+  const p = PINS[model.value][id];
+  if (pedal && p) pedal._sim_pin(p[0], p[1], low ? 1 : 0);
 }
 
 // ---- buttons: held while the pointer (or key) is down; several at once on a touch screen ---------------------------
@@ -139,7 +171,7 @@ function knobWheel(e: WheelEvent) {
 // ---- the master knob and the expression pedal: ADC readings -------------------------------------------------------
 function setMaster(v: number) {
   master.value = Math.min(1, Math.max(0, v));
-  pedal?._sim_adc(1, Math.round(master.value * 4095));
+  pedal?._sim_adc(MASTER_CH[model.value], Math.round(master.value * 4095));
 }
 let mdrag: { id: number; y: number; x: number } | null = null;
 function masterDown(e: PointerEvent) {
@@ -187,15 +219,16 @@ function ours(e: KeyboardEvent) {
   const t = e.target as HTMLElement | null;
   return !(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)));
 }
+const has = (id: string) => !!PINS[model.value][id];
 function keyDown(e: KeyboardEvent) {
   if (!ours(e) || state.value !== "running") return;
-  const k = keyName(e), pk = PAIR_KEYS[k], id = KEYS[k];
-  if (pk) { if (!e.repeat) pair(pk, true); }
-  else if (id) { if (!e.repeat) pin(id, true); }
+  const k = keyName(e), pk = PAIR_KEYS[k], id = KEYS[k], full = model.value === "full";
+  if (pk && has(pk.a)) { if (!e.repeat) pair(pk, true); }
+  else if (id && has(id)) { if (!e.repeat) pin(id, true); }
   else if (k === "arrowright") turn(1);
   else if (k === "arrowleft") turn(-1);
-  else if (k === "arrowdown") setExp(expPos.value + 0.1);                // the expression pedal: toe down
-  else if (k === "arrowup") setExp(expPos.value - 0.1);                  // heel down
+  else if (k === "arrowdown" && full) setExp(expPos.value + 0.1);        // the expression pedal: toe down
+  else if (k === "arrowup" && full) setExp(expPos.value - 0.1);          // heel down
   else if (k === "=" || k === "+") setMaster(master.value + 0.05);
   else if (k === "-") setMaster(master.value - 0.05);
   else return;
@@ -222,7 +255,7 @@ function frame() {
   ctx.putImageData(img, 0, 0);
   // the lights: each output's share of the ticks since the last reading, once there are 3 of the lights' PWM cycles
   // (8 ticks each, lights.h) to average over; until then, as they were (the firmware runs in bursts between sleeps)
-  if (M._sim_lit_ticks && M._sim_lit_ticks() < 24) return;
+  if (!dual.value || (M._sim_lit_ticks && M._sim_lit_ticks() < 24)) return;   // (the Tiny: no lights)
   const lit = (p: number[]) => M._sim_lit(p[0], p[1]) / 1000;
   modLit.value = MODS.map((m) => (m.light[2] ? lit(m.light) : 1 - lit(m.light)));
   fsCol.value = FS.map((f, i) => {
@@ -235,29 +268,58 @@ function frame() {
   M._sim_lit_reset();
 }
 
+// the scale: the Dual Stomps' parts at the same size as the full one's (to the page's width); the Tiny a little larger;
+// on a narrow screen, each to the width
 function fit() {
   const w = wrap.value?.clientWidth ?? W;
   compact.value = w < 640;
-  scale.value = w / (compact.value ? BODY : W);
+  const fill = w / stageW.value;
+  scale.value = compact.value ? Math.min(fill, 1.5) : Math.min(fill, (w / W) * (model.value === "tiny" ? 1.2 : 1));
+  offset.value = (w - stageW.value * scale.value) / 2;
 }
 
-onMounted(async () => {
+// ---- the model: chosen above the pedal, kept for the next visit -----------------------------------------------------
+async function boot() {
+  const want = model.value;
+  state.value = "loading";
+  try {
+    const M = await pedalFor(withBase("/"), want);
+    if (model.value !== want) return;                                  // (another chosen meanwhile)
+    M._sim_pause(0);
+    setMaster(master.value);
+    setExp(expPos.value);
+    state.value = "running";
+  } catch (err: any) {
+    if (model.value !== want) return;
+    state.value = "failed";
+    failure.value = String(err?.message ?? err);
+  }
+}
+function choose(m: Model) {
+  if (m === model.value) return;
+  for (const id of Object.keys(down.value)) release(id);
+  down.value = {};
+  modLit.value = MODS.map(() => 0);
+  fsCol.value = ["transparent", "transparent"];
+  model.value = m;
+  try { localStorage.setItem("pedal-demo-model", m); } catch { /* (private mode) */ }
+  fit();
+  canvas.value?.getContext("2d")?.clearRect(0, 0, 320, 240);
+  boot();
+}
+
+onMounted(() => {
+  try {
+    const m = localStorage.getItem("pedal-demo-model") as Model | null;
+    if (m && m in JME) model.value = m;
+  } catch { /* (private mode) */ }
   fit();
   window.addEventListener("keydown", keyDown);
   window.addEventListener("keyup", keyUp);
   ro = new ResizeObserver(fit);
   if (wrap.value) ro.observe(wrap.value);
   raf = requestAnimationFrame(frame);
-  try {
-    if (!pedal) await (starting ??= startPedal(withBase("/")));
-    pedal._sim_pause(0);
-    setMaster(master.value);
-    setExp(expPos.value);
-    state.value = "running";
-  } catch (err: any) {
-    state.value = "failed";
-    failure.value = String(err?.message ?? err);
-  }
+  boot();
 });
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", keyDown);
@@ -271,11 +333,15 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="wrap" class="pd-wrap">
-    <div class="pd-fit" :style="{ height: (H * scale) + 'px' }">
-      <div ref="stage" class="pd-stage" :style="{ width: (compact ? BODY : W) + 'px', transform: `scale(${scale})` }"
-           aria-label="The pedal: its knob, buttons and footswitches. Each has its key written on it."
-          >
-        <div class="pd-body">
+    <div class="pd-models" role="radiogroup" aria-label="Which pedal">
+      <button v-for="m in MODELS" :key="m.id" role="radio" :aria-checked="model === m.id" :class="{ on: model === m.id }"
+              @click="choose(m.id)">{{ m.name }}</button>
+    </div>
+    <div class="pd-fit" :style="{ height: (stageH * scale) + 'px' }">
+      <div ref="stage" class="pd-stage"
+           :style="{ width: stageW + 'px', height: stageH + 'px', left: offset + 'px', transform: `scale(${scale})` }"
+           aria-label="The pedal: its knobs, buttons and footswitches. Each has its key written on it.">
+        <div v-if="dual" class="pd-body">
           <!-- the screen -->
           <div class="pd-bezel">
             <canvas ref="canvas" width="320" height="240" class="pd-screen" />
@@ -337,15 +403,59 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
+        <!-- the Tiny Stomp: two knobs (volume, edit) either side of the screen, two footswitches -->
+        <div v-else class="pd-body pd-tiny">
+          <div class="pd-panel" />
+          <div class="pd-tiny-screen">
+            <canvas ref="canvas" width="320" height="240" class="pd-screen" />
+            <div v-if="state !== 'running'" class="pd-screen-msg">
+              <span v-if="state === 'loading'">Starting the pedal…</span>
+              <span v-else>The pedal didn't start in this browser.<br /><small>{{ failure }}</small></span>
+            </div>
+          </div>
+          <div class="pd-knob pd-master pd-knob-sm" style="left: 76px; top: 128px"
+               @pointerdown="masterDown" @pointermove="masterMove" @pointerup="mdrag = null" @pointercancel="mdrag = null"
+               @wheel.prevent="setMaster(master + ($event.deltaY < 0 ? 0.04 : -0.04))">
+            <div class="pd-knob-cap" :style="{ transform: `rotate(${-135 + 270 * master}deg)` }"><i /></div>
+          </div>
+          <svg class="pd-icon" style="left: 76px; top: 184px" viewBox="0 0 24 24" aria-label="Volume">
+            <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" />
+            <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+          <div class="pd-keys pd-keys-dark" style="left: 76px; top: 206px"><kbd>-</kbd><kbd>=</kbd></div>
+          <div class="pd-knob pd-edit pd-knob-sm" :class="{ down: down.edit }" style="left: 404px; top: 128px"
+               @pointerdown="knobDown" @pointermove="knobMove" @pointerup="knobUp" @pointercancel="knobUp" @wheel="knobWheel">
+            <div class="pd-knob-cap" :style="{ transform: `rotate(${editAngle}deg)` }" />
+          </div>
+          <svg class="pd-icon" style="left: 404px; top: 184px" viewBox="0 0 24 24" aria-label="Edit">
+            <path d="M5 19l1.2-4.6L15.6 5a1.4 1.4 0 0 1 2 0l1.4 1.4a1.4 1.4 0 0 1 0 2L9.6 17.8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+            <path d="M13.5 7l3.5 3.5" stroke="currentColor" stroke-width="1.8" />
+          </svg>
+          <div class="pd-keys pd-keys-dark" style="left: 404px; top: 206px"><kbd>&larr;</kbd><kbd>&rarr;</kbd><kbd>Enter</kbd></div>
+
+          <template v-for="(f, i) in ['fsl', 'fsr']" :key="f">
+            <button class="pd-btn pd-tiny-fs" :class="{ down: down[f], right: i }" :style="{ left: (i ? 354 : 126) + 'px', top: '338px' }"
+                    :aria-label="i ? 'Right footswitch' : 'Left footswitch'" @pointerdown="press(f, $event)"
+                    @pointerup="release(f)" @pointercancel="release(f)" @contextmenu.prevent>
+              <svg viewBox="0 0 48 30"><path d="M38 5v9a6 6 0 0 1-6 6H10m7-7-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              <span class="pd-cap">{{ i ? 'X' : 'Z' }}</span>
+            </button>
+          </template>
+          <button class="pd-tiny-both" :class="{ down: down.fsl && down.fsr }" aria-label="Both footswitches (a hold: the tuner)"
+                  @pointerdown="both(true, $event)" @pointerup="both(false)" @pointercancel="both(false)" @contextmenu.prevent>
+            <span>PRESS BOTH <kbd>C</kbd></span>
+          </button>
+        </div>
+
         <!-- the expression pedal -->
-        <div v-if="!compact" class="pd-exp" @pointerdown="expDown" @pointermove="expMove" @pointerup="expUp" @pointercancel="expUp">
+        <div v-if="model === 'full' && !compact" class="pd-exp" @pointerdown="expDown" @pointermove="expMove" @pointerup="expUp" @pointercancel="expUp">
           <div class="pd-exp-pad" :style="{ '--tilt': expPos }" />
           <div class="pd-exp-pos"><i :style="{ top: (expPos * 100) + '%' }" /></div>
           <div class="pd-keys pd-exp-keys"><kbd>&uarr;</kbd><kbd>&darr;</kbd><span>PEDAL</span><kbd>T</kbd><span>TOE SWITCH</span></div>
         </div>
       </div>
     </div>
-    <label v-if="compact" class="pd-exp-slider">
+    <label v-if="model === 'full' && compact" class="pd-exp-slider">
       Expression pedal (heel – toe)
       <input type="range" min="0" max="1" step="0.01" :value="expPos" @input="setExp(+($event.target as HTMLInputElement).value)" />
       <button @pointerdown="pin('toe', true)" @pointerup="pin('toe', false)" @pointercancel="pin('toe', false)">Toe switch</button>
@@ -356,8 +466,14 @@ onBeforeUnmount(() => {
 <style scoped>
 .pd-wrap { width: 100%; margin: 8px 0 24px; user-select: none; -webkit-user-select: none; }
 .pd-fit { position: relative; }
-.pd-stage { position: absolute; left: 0; top: 0; height: 460px; transform-origin: 0 0; outline: none; touch-action: none; }
-.pd-stage:focus-visible .pd-body { box-shadow: 0 0 0 3px var(--vp-c-brand-1), 0 18px 40px rgba(0, 0, 0, 0.35); }
+.pd-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; outline: none; touch-action: none; }
+.pd-models { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0 0 18px; }
+.pd-models button {
+  padding: 6px 14px; border-radius: 20px; font-size: 14px; font-weight: 500; color: var(--vp-c-text-2);
+  border: 1px solid var(--vp-c-divider); background: var(--vp-c-bg); transition: border-color 0.15s, color 0.15s;
+}
+.pd-models button:hover { color: var(--vp-c-text-1); border-color: var(--vp-c-gray-1); }
+.pd-models button.on { color: var(--vp-c-brand-1); border-color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); }
 .pd-body {
   position: absolute; left: 0; top: 0; width: 600px; height: 460px; border-radius: 22px;
   background:
@@ -371,7 +487,7 @@ onBeforeUnmount(() => {
 }
 .pd-screen { position: absolute; left: 12px; top: 12px; width: 288px; height: 216px; border-radius: 3px; background: #000; }
 .pd-screen-msg {
-  position: absolute; inset: 12px; display: flex; align-items: center; justify-content: center; text-align: center;
+  position: absolute; inset: 12px; background: #000; border-radius: 3px; display: flex; align-items: center; justify-content: center; text-align: center;
   color: #9aa3ad; font-size: 15px; line-height: 1.4; padding: 16px;
 }
 .pd-label {
@@ -455,6 +571,48 @@ onBeforeUnmount(() => {
 }
 .pd-exp-pos { position: absolute; right: -2px; top: 40px; bottom: 40px; width: 6px; border-radius: 3px; background: rgba(0, 0, 0, 0.15); pointer-events: none; }
 .pd-exp-pos i { position: absolute; left: -3px; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; background: var(--vp-c-brand-1); }
+/* the Tiny Stomp */
+.pd-tiny {
+  width: 480px; height: 410px; border-radius: 40px;
+  background: linear-gradient(170deg, #f6f7f8 0%, #e3e6e9 55%, #d2d6da 100%);
+  box-shadow: inset 0 2px 0 #fff, inset 0 -4px 8px rgba(0, 0, 0, 0.12), 0 18px 40px rgba(0, 0, 0, 0.35);
+}
+.pd-panel {
+  position: absolute; left: 18px; top: 18px; width: 444px; height: 234px; border-radius: 28px;
+  background: linear-gradient(165deg, #202327, #0b0c0e 70%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 3px rgba(0, 0, 0, 0.3);
+}
+.pd-tiny-screen {
+  position: absolute; left: 124px; top: 44px; width: 232px; height: 174px; border-radius: 6px; background: #000;
+  box-shadow: 0 0 0 3px #2b2e33;
+}
+.pd-tiny-screen .pd-screen { left: 0; top: 0; width: 232px; height: 174px; }
+.pd-tiny-screen .pd-screen-msg { inset: 0; font-size: 13px; padding: 10px; }
+.pd-knob-sm { width: 66px; height: 66px; }
+.pd-knob-sm .pd-knob-cap { box-shadow: 0 4px 10px rgba(0, 0, 0, 0.7), inset 0 0 0 6px #202326, inset 0 0 0 7px #3a3e44; }
+.pd-knob-sm .pd-knob-cap i { top: 7px; height: 16px; }
+.pd-icon { position: absolute; width: 24px; height: 24px; transform: translate(-50%, -50%); color: #e9ecef; pointer-events: none; }
+.pd-keys.pd-keys-dark kbd { color: #c9ced4; background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.18); }
+.pd-tiny-fs {
+  width: 212px; height: 104px; border-radius: 24px; color: #a4aab0;
+  background: linear-gradient(#eceef0, #d3d7db);
+  box-shadow: 0 4px 0 #a9aeb4, 0 7px 12px rgba(0, 0, 0, 0.28), inset 0 1px 0 #fff, inset 0 -2px 4px rgba(0, 0, 0, 0.06);
+}
+.pd-tiny-fs.down { box-shadow: 0 1px 0 #a9aeb4, 0 2px 4px rgba(0, 0, 0, 0.2), inset 0 2px 5px rgba(0, 0, 0, 0.12); }
+.pd-tiny-fs svg { width: 56px; height: 36px; }
+.pd-tiny-fs.right svg { transform: scaleX(-1); }
+.pd-tiny-fs .pd-cap { bottom: 9px; font-size: 10px; color: rgba(40, 46, 52, 0.4); }
+.pd-tiny-both {
+  position: absolute; left: 240px; top: 269px; transform: translate(-50%, -50%); padding: 3px 10px; border-radius: 12px;
+  border: 0; background: none; cursor: pointer;
+}
+.pd-tiny-both:hover { background: rgba(0, 0, 0, 0.05); }
+.pd-tiny-both.down { background: rgba(0, 0, 0, 0.1); }
+.pd-tiny-both span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font: 700 10px/1 var(--vp-font-family-base); letter-spacing: 0.1em; color: #4a5058; }
+.pd-tiny-both kbd {
+  display: inline-block; min-width: 14px; padding: 2px 4px 1px; border-radius: 3px; text-align: center;
+  font: 600 8.5px/1 var(--vp-font-family-mono); letter-spacing: 0; color: #4a5058;
+  background: rgba(255, 255, 255, 0.55); border: 1px solid rgba(0, 0, 0, 0.16); border-bottom-width: 2px;
+}
 /* the keys: printed on the buttons' faces, or small keycaps beside a label (not on touch screens) */
 .pd-cap {
   position: absolute; left: 0; right: 0; bottom: 3px; text-align: center; pointer-events: none;
@@ -471,7 +629,7 @@ onBeforeUnmount(() => {
 .pd-pair span, .pd-tuner span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .pd-exp-keys { left: 50%; bottom: 3px; align-items: center; gap: 4px; font: 700 9px/1 var(--vp-font-family-base); letter-spacing: 0.06em; color: #4a5058; }
 .pd-exp-keys span { margin-right: 6px; }
-@media (hover: none) and (pointer: coarse) { .pd-cap, .pd-keys, .pd-pair kbd, .pd-tuner kbd { display: none; } }
+@media (hover: none) and (pointer: coarse) { .pd-cap, .pd-keys, .pd-pair kbd, .pd-tuner kbd, .pd-tiny-both kbd { display: none; } }
 .pd-exp-slider { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 12px; font-size: 14px; color: var(--vp-c-text-2); }
 .pd-exp-slider input { flex: 1; min-width: 140px; }
 .pd-exp-slider button { padding: 4px 12px; border-radius: 6px; background: var(--vp-c-default-soft); font-size: 13px; }
