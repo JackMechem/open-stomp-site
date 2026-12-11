@@ -51,6 +51,8 @@ const MODS = [
 const SMALL = [["geq", "G-EQ"], ["sys", "SYS"], ["save", "SAVE"], ["home", "HOME"]].map(([id, label], i) => ({
   id, label, x: 386 + i * 48,
 }));
+// the printed pairs over the module buttons: x between the two buttons
+const PAIRS = [{ label: "LOOP", a: "eq", b: "mod", x: 373 }, { label: "DRUM", a: "dly", b: "rev", x: 513 }];
 // the footswitch lights: blue (channel A) and yellow (B), active high (lights.h)
 const FS = [
   { id: "fsl", x: 136, blue: [2, 7], yellow: [2, 4] },
@@ -92,11 +94,13 @@ function press(id: string, e: PointerEvent) {
 function release(id: string) {
   if (down.value[id]) pin(id, false);
 }
-// both footswitches at once (a mouse has one pointer): the TUNER line between them, or the C key
-function both(on: boolean, e?: PointerEvent) {
+// two buttons at once (a mouse has one pointer): the TUNER line (both footswitches), LOOP (EQ + MOD), DRUM (DEL + REV)
+function pair(p: { a: string; b: string }, on: boolean, e?: PointerEvent) {
   if (e) { e.preventDefault(); capture(e); }
-  if (on) { pin("fsl", true); pin("fsr", true); } else { release("fsl"); release("fsr"); }
+  if (on) { pin(p.a, true); pin(p.b, true); } else { release(p.a); release(p.b); }
 }
+const FEET = { a: "fsl", b: "fsr" };
+const both = (on: boolean, e?: PointerEvent) => pair(FEET, on, e);
 
 // ---- the edit knob: drag (or wheel, or arrow keys) to turn it, tap or hold to press it ------------------------------
 let knob: { id: number; x: number; y: number; acc: number; turned: boolean; t: number; timer: any } | null = null;
@@ -172,15 +176,18 @@ function expUp(e: PointerEvent) {
 
 // ---- keys, while the pedal has the focus -------------------------------------------------------------------------
 const KEYS: Record<string, string> = { Enter: "edit", " ": "edit", Escape: "home", z: "fsl", x: "fsr" };
+const PAIR_KEYS: Record<string, { a: string; b: string }> = { c: FEET, l: PAIRS[0], d: PAIRS[1] };
 function keyDown(e: KeyboardEvent) {
-  if (e.key.toLowerCase() === "c") { e.preventDefault(); if (!e.repeat) both(true); return; }
+  const pk = PAIR_KEYS[e.key.toLowerCase()];
+  if (pk) { e.preventDefault(); if (!e.repeat) pair(pk, true); return; }
   if (e.key === "ArrowRight" || e.key === "ArrowUp") { turn(1); e.preventDefault(); return; }
   if (e.key === "ArrowLeft" || e.key === "ArrowDown") { turn(-1); e.preventDefault(); return; }
   const id = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   if (id) { e.preventDefault(); if (!e.repeat) pin(id, true); }
 }
 function keyUp(e: KeyboardEvent) {
-  if (e.key.toLowerCase() === "c") { both(false); return; }
+  const pk = PAIR_KEYS[e.key.toLowerCase()];
+  if (pk) { pair(pk, false); return; }
   const id = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   if (id) release(id);
 }
@@ -247,7 +254,7 @@ onBeforeUnmount(() => {
   <div ref="wrap" class="pd-wrap">
     <div class="pd-fit" :style="{ height: (H * scale) + 'px' }">
       <div ref="stage" class="pd-stage" tabindex="0" :style="{ width: (compact ? BODY : W) + 'px', transform: `scale(${scale})` }"
-           aria-label="The pedal: its knob, buttons and footswitches. Keys: arrows turn the knob, Enter presses it, Esc is Home, Z and X the footswitches, C both."
+           aria-label="The pedal: its knob, buttons and footswitches. Keys: arrows turn the knob, Enter presses it, Esc is Home, Z and X the footswitches, C both, L LOOP (EQ and MOD), D DRUM (DEL and REV)."
            @keydown="keyDown" @keyup="keyUp">
         <div class="pd-body">
           <!-- the screen -->
@@ -279,8 +286,12 @@ onBeforeUnmount(() => {
                     :aria-label="b.label" @pointerdown="press(b.id, $event)" @pointerup="release(b.id)"
                     @pointercancel="release(b.id)" @contextmenu.prevent />
           </template>
-          <div class="pd-bracket" style="left: 386px; width: 48px; top: 222px"><span>LOOP</span></div>
-          <div class="pd-bracket" style="left: 482px; width: 48px; top: 222px"><span>DRUM</span></div>
+
+          <!-- LOOP (EQ + MOD) and DRUM (DEL + REV): pressing the pair at once -->
+          <button v-for="p in PAIRS" :key="p.label" class="pd-pair" :class="{ down: down[p.a] && down[p.b] }"
+                  :style="{ left: p.x + 'px' }" :aria-label="`${p.label}: ${p.a} and ${p.b} together`"
+                  @pointerdown="pair(p, true, $event)" @pointerup="pair(p, false)" @pointercancel="pair(p, false)"
+                  @contextmenu.prevent><span>{{ p.label }}</span></button>
 
           <!-- the module buttons -->
           <template v-for="(m, i) in MODS" :key="m.id">
@@ -360,14 +371,17 @@ onBeforeUnmount(() => {
   background: radial-gradient(ellipse at center, #e9ffb0 0%, #9cf24a 45%, rgba(120, 230, 50, 0.2) 100%);
   box-shadow: 0 0 10px 3px rgba(150, 255, 80, 0.55);
 }
-.pd-bracket {
-  position: absolute; height: 8px; border: 1.5px solid #59606a; border-top: 0; border-radius: 0 0 3px 3px;
-  transform: translateX(-50%); margin-left: 24px; pointer-events: none;
+.pd-pair {
+  position: absolute; top: 262px; width: 70px; height: 9px; transform: translateX(-50%); padding: 0; background: none;
+  border: 1.5px solid #59606a; border-bottom: 0; border-radius: 3px 3px 0 0; cursor: pointer;
 }
-.pd-bracket span {
-  position: absolute; left: 50%; top: 9px; transform: translateX(-50%); font: 700 9.5px/1 var(--vp-font-family-base);
+.pd-pair span {
+  position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); font: 700 9.5px/1 var(--vp-font-family-base);
   letter-spacing: 0.08em; color: #3b4148;
 }
+.pd-pair::before { content: ""; position: absolute; inset: -22px -8px -6px; border-radius: 8px; }
+.pd-pair:hover::before { background: rgba(0, 0, 0, 0.05); }
+.pd-pair.down::before { background: rgba(0, 0, 0, 0.1); }
 .pd-knob { position: absolute; width: 74px; height: 74px; transform: translate(-50%, -50%); cursor: grab; touch-action: none; }
 .pd-knob-cap {
   position: absolute; inset: 0; border-radius: 50%;
