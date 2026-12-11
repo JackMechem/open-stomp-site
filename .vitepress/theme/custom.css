@@ -524,6 +524,7 @@ html:not(.dark) .dark-only {
   line-height: 1.6;
   color: var(--vp-c-text-2);
 }
+.demo-page .demo-lead strong { color: var(--vp-c-text-1); font-weight: 600; }
 .demo-cards {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);

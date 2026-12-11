@@ -7,8 +7,8 @@ layout: page
 
 <h1>Try Open Stomp in your browser</h1>
 
-<p class="demo-lead">This is the Open Stomp firmware itself, the same code that runs on the pedal, built for a web page.
-Pick a pedal, then load presets, build a free chain, switch scenes or open Settings, just as you would on it.</p>
+<p class="demo-lead">The real Open Stomp firmware, running in your browser. Pick a pedal and try presets, free
+chains, scenes and Settings. <strong>Audio doesn't work here:</strong> you can see everything, but not hear it.</p>
 
 <ClientOnly><PedalDemo /></ClientOnly>
 
@@ -45,9 +45,8 @@ Pick a pedal, then load presets, build a free chain, switch scenes or open Setti
   </section>
 </div>
 
-<p class="demo-note">There's no sound here: the amp models, cabs and effects don't run in the browser, so the DSP load
-is an estimate. The presets, models and IRs are the user guide's examples, and your changes are gone when you reload
-the page.</p>
+<p class="demo-note">The amp models, cabs and effects don't run in the browser, so the DSP load is an estimate. The
+presets, models and IRs are the user guide's examples, and your changes are gone when you reload the page.</p>
 
 <div class="demo-actions">
   <a class="demo-btn brand" href="/firmware/install">Install the firmware</a>
