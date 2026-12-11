@@ -625,7 +625,7 @@ onBeforeUnmount(() => {
 .pd-icon { position: absolute; width: 24px; height: 24px; transform: translate(-50%, -50%); color: #e9ecef; pointer-events: none; }
 .pd-keys.pd-keys-dark kbd { color: #c9ced4; background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.18); }
 .pd-tiny-fs {
-  width: 212px; height: 104px; border-radius: 24px; color: #a4aab0;
+  width: 212px; height: 104px; border-radius: 24px; color: #a4aab0; display: flex; align-items: center; justify-content: center;
   background: linear-gradient(#eceef0, #d3d7db);
   box-shadow: 0 4px 0 #a9aeb4, 0 7px 12px rgba(0, 0, 0, 0.28), inset 0 1px 0 #fff, inset 0 -2px 4px rgba(0, 0, 0, 0.06);
 }
