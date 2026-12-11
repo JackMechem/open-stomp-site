@@ -188,6 +188,9 @@ function frame() {
     d[j] = ((v >> 8) & 0xf8) | (v >> 13); d[j + 1] = ((v >> 3) & 0xfc) | ((v >> 9) & 3); d[j + 2] = ((v << 3) & 0xf8) | ((v >> 2) & 7); d[j + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
+  // the lights: each output's share of the ticks since the last reading, once there are 3 of the lights' PWM cycles
+  // (8 ticks each, lights.h) to average over; until then, as they were (the firmware runs in bursts between sleeps)
+  if (M._sim_lit_ticks() < 24) return;
   const lit = (p: number[]) => M._sim_lit(p[0], p[1]) / 1000;
   modLit.value = MODS.map((m) => (m.light[2] ? lit(m.light) : 1 - lit(m.light)));
   fsCol.value = FS.map((f, i) => {
