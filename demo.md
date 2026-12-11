@@ -18,7 +18,7 @@ switch scenes, open Settings.
   the tuner (on a touch screen, with two fingers).
 - **Keys** (click the pedal first): <kbd>←</kbd> <kbd>→</kbd> turn the knob, <kbd>Enter</kbd> presses it,
   <kbd>Esc</kbd> is Home, <kbd>Z</kbd> and <kbd>X</kbd> are the footswitches.
-- **Expression pedal:** drag it up (toe) or down (heel); tap it for its toe switch.
+- **Expression pedal:** drag it down to press the toe, up to rock back to the heel; tap it for its toe switch.
 
 There's no sound: the amp models, cabs and effects don't run here, so the DSP load shown is an estimate. The presets,
 models and IRs are examples (the user guide's), and what you change is gone when you reload the page.

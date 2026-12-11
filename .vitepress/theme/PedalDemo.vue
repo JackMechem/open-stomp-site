@@ -10,9 +10,12 @@ let pedal: any = null;
 let starting: Promise<any> | null = null;
 
 async function startPedal(base: string) {
-  const { default: create } = await import(/* @vite-ignore */ `${base}demo/pedal.js`);
-  const M = await create({ locateFile: (f: string) => `${base}demo/${f}` });
-  const gz = await (await fetch(`${base}demo/demo-flash.bin`)).arrayBuffer();
+  // demo.json names the files' version (firmware sim/publish.sh): every file is loaded with it, so a browser's cache
+  // never mixes an older build with a newer one
+  const v = (await (await fetch(`${base}demo/demo.json`, { cache: "no-cache" })).json()).files;
+  const { default: create } = await import(/* @vite-ignore */ `${base}demo/pedal.js?v=${v}`);
+  const M = await create({ locateFile: (f: string) => `${base}demo/${f}?v=${v}` });
+  const gz = await (await fetch(`${base}demo/demo-flash.bin?v=${v}`)).arrayBuffer();
   const raw = new Uint8Array(
     await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()
   );
@@ -152,7 +155,7 @@ function expDown(e: PointerEvent) {
 }
 function expMove(e: PointerEvent) {
   if (!edrag || e.pointerId !== edrag.id) return;
-  const d = (edrag.y - e.clientY) / scale.value;
+  const d = (e.clientY - edrag.y) / scale.value;              // down: toe down
   if (Math.abs(d) > 3) edrag.moved = true;
   if (edrag.moved) { setExp(expPos.value + d / 300); edrag.y = e.clientY; }
 }
@@ -190,7 +193,7 @@ function frame() {
   ctx.putImageData(img, 0, 0);
   // the lights: each output's share of the ticks since the last reading, once there are 3 of the lights' PWM cycles
   // (8 ticks each, lights.h) to average over; until then, as they were (the firmware runs in bursts between sleeps)
-  if (M._sim_lit_ticks() < 24) return;
+  if (M._sim_lit_ticks && M._sim_lit_ticks() < 24) return;
   const lit = (p: number[]) => M._sim_lit(p[0], p[1]) / 1000;
   modLit.value = MODS.map((m) => (m.light[2] ? lit(m.light) : 1 - lit(m.light)));
   fsCol.value = FS.map((f, i) => {
@@ -295,7 +298,7 @@ onBeforeUnmount(() => {
         <!-- the expression pedal -->
         <div v-if="!compact" class="pd-exp" @pointerdown="expDown" @pointermove="expMove" @pointerup="expUp" @pointercancel="expUp">
           <div class="pd-exp-pad" :style="{ '--tilt': expPos }" />
-          <div class="pd-exp-pos"><i :style="{ bottom: (expPos * 100) + '%' }" /></div>
+          <div class="pd-exp-pos"><i :style="{ top: (expPos * 100) + '%' }" /></div>
         </div>
       </div>
     </div>
@@ -407,7 +410,7 @@ onBeforeUnmount(() => {
   background: rgba(255, 255, 255, 0.08);
 }
 .pd-exp-pos { position: absolute; right: -2px; top: 40px; bottom: 40px; width: 6px; border-radius: 3px; background: rgba(0, 0, 0, 0.15); pointer-events: none; }
-.pd-exp-pos i { position: absolute; left: -3px; width: 12px; height: 12px; margin-bottom: -6px; border-radius: 50%; background: var(--vp-c-brand-1); }
+.pd-exp-pos i { position: absolute; left: -3px; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; background: var(--vp-c-brand-1); }
 .pd-exp-slider { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 12px; font-size: 14px; color: var(--vp-c-text-2); }
 .pd-exp-slider input { flex: 1; min-width: 140px; }
 .pd-exp-slider button { padding: 4px 12px; border-radius: 6px; background: var(--vp-c-default-soft); font-size: 13px; }
