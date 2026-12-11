@@ -1,0 +1,12 @@
+node_modules/
+.vitepress/cache/
+.vitepress/dist/
+# copied in from the other repositories when the site builds (.vitepress/config.mts)
+/firmware/
+/manager/
+/library/
+/protocol/
+/nam/
+/public/screens/
+/public/images/
+/sources/

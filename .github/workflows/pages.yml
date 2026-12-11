@@ -1,0 +1,118 @@
+name: Site
+# Builds the site (VitePress) from this repository's pages and the docs of open-stomp-firmware, open-stomp-manager and
+# open-stomp-lib, adds the library's rustdoc under /api, and publishes it to GitHub Pages (Settings > Pages > Source:
+# "GitHub Actions"). It builds on every push to main here; every 30 minutes it also checks the three repositories, and
+# rebuilds when a main branch, a tag or a newest release differs from the ones the live site was built from
+# (sources.ref on the site). All four repositories are public, so the build needs no token of its own.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "*/30 * * * *"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.check.outputs.build }}
+      ref: ${{ steps.check.outputs.ref }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            for r in open-stomp-firmware open-stomp-manager open-stomp-lib; do
+              git ls-remote "https://github.com/JackMechem/$r" HEAD 'refs/tags/v*'
+            done
+            for r in open-stomp-firmware open-stomp-manager; do
+              gh api "repos/JackMechem/$r/releases/latest" -q .tag_name 2>/dev/null || echo "$r: none"
+            done
+          } > sources.txt
+          ref=$(sha256sum sources.txt | cut -c1-16)
+          site=$(gh api "repos/${{ github.repository }}/pages" -q .html_url 2>/dev/null || true)
+          live=$(curl -fsS "${site%/}/sources.ref" || true)
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" != schedule || "$ref" != "$live" ]]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No repository changed since the last build ($ref)"
+          fi
+
+  build:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      # full history, for each page's "last updated" date
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v5
+        with:
+          repository: JackMechem/open-stomp-firmware
+          path: sources/open-stomp-firmware
+      - uses: actions/checkout@v5
+        with:
+          repository: JackMechem/open-stomp-manager
+          path: sources/open-stomp-manager
+      - uses: actions/checkout@v5
+        with:
+          repository: JackMechem/open-stomp-lib
+          path: sources/open-stomp-lib
+      - id: pages
+        uses: actions/configure-pages@v5
+      - name: Install ALSA headers
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libdbus-1-dev
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: sources/open-stomp-lib
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Build the site
+        env:
+          OPEN_STOMP_FIRMWARE: ${{ github.workspace }}/sources/open-stomp-firmware
+          OPEN_STOMP_MANAGER: ${{ github.workspace }}/sources/open-stomp-manager
+          OPEN_STOMP_LIB: ${{ github.workspace }}/sources/open-stomp-lib
+          # "/" on the custom domain, "/open-stomp-site/" before it has one
+          SITE_BASE: ${{ steps.pages.outputs.base_path }}/
+          # the Download page reads the newest releases with it (GitHub's API limits anonymous requests)
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+      - name: API reference
+        run: |
+          cargo doc --no-deps -p open-stomp --manifest-path sources/open-stomp-lib/Cargo.toml
+          cp -r sources/open-stomp-lib/target/doc .vitepress/dist/api
+      - name: Record which sources this is
+        run: echo "${{ needs.check.outputs.ref }}" > .vitepress/dist/sources.ref
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: .vitepress/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

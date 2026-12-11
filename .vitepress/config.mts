@@ -1,0 +1,293 @@
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, watch, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { defineConfig, type DefaultTheme } from "vitepress";
+import { FIRMWARE, GH, LIB, MANAGER, SITE } from "./sources";
+
+// The site's own pages are the home page, Download and Compatibility. The rest live next to the code they describe and
+// are copied in when the site builds (git-ignored here):
+//   firmware/                   open-stomp-firmware's docs/guide (its README.md is the section's index)
+//   manager/                    open-stomp-manager's docs, and its CHANGELOG.md
+//   library/, protocol/, nam/   open-stomp-lib's docs, and its CHANGELOG.md
+// Where the checkouts are: sources.ts.
+
+// Links to the live site become links inside it, so they work on a preview too (/api is the rustdoc, not a page).
+const local = (md: string) => md.replace(/https:\/\/open-stomp\.dev\/(?!api\/)/g, "/");
+
+function copyDocs(from: string, to: string, rename: Record<string, string> = {}) {
+  rmSync(to, { recursive: true, force: true });
+  if (!existsSync(from)) {
+    console.warn(`${from} not found: that section will be empty`);
+    mkdirSync(to, { recursive: true });
+    return;
+  }
+  cpSync(from, to, { recursive: true });
+  for (const [a, b] of Object.entries(rename)) if (existsSync(join(to, a))) cpSync(join(to, a), join(to, b)), rmSync(join(to, a));
+  const walk = (dir: string) => {
+    for (const f of readdirSync(dir)) {
+      const p = join(dir, f);
+      if (statSync(p).isDirectory()) walk(p);
+      else if (f.endsWith(".md")) {
+        let md = local(readFileSync(p, "utf8"));
+        for (const [a, b] of Object.entries(rename)) md = md.replaceAll(`](${a}`, `](${b}`);
+        writeFileSync(p, md);
+      }
+    }
+  };
+  walk(to);
+}
+
+// A changelog as a site page: its links are relative to the repository root, so point them at GitHub.
+function changelog(repoDir: string, repo: string, out: string) {
+  if (!existsSync(join(repoDir, "CHANGELOG.md"))) return;
+  const md = readFileSync(join(repoDir, "CHANGELOG.md"), "utf8").replace(
+    /\]\((?!https?:|#|mailto:)([^)\s]+)\)/g,
+    (_, path: string) => `](${GH}/${repo}/blob/main/${path.replace(/^\.\//, "")})`,
+  );
+  writeFileSync(out, local(md));
+}
+
+const syncs: Record<string, () => void> = {
+  [join(FIRMWARE, "docs", "guide")]: () => {
+    copyDocs(join(FIRMWARE, "docs", "guide"), join(SITE, "firmware"), { "README.md": "index.md" });
+    // the home page's screen pictures, as public files (a hero image isn't bundled)
+    rmSync(join(SITE, "public", "screens"), { recursive: true, force: true });
+    if (existsSync(join(SITE, "firmware", "images"))) cpSync(join(SITE, "firmware", "images"), join(SITE, "public", "screens"), { recursive: true });
+  },
+  [join(MANAGER, "docs")]: () => {
+    copyDocs(join(MANAGER, "docs"), join(SITE, "manager"));
+    changelog(MANAGER, "open-stomp-manager", join(SITE, "manager", "changelog.md"));
+  },
+  [join(LIB, "docs")]: () => {
+    for (const d of ["library", "protocol", "nam"]) copyDocs(join(LIB, "docs", d), join(SITE, d));
+    changelog(LIB, "open-stomp-lib", join(SITE, "library", "changelog.md"));
+    rmSync(join(SITE, "public", "images"), { recursive: true, force: true });
+    if (existsSync(join(LIB, "docs", "public", "images"))) cpSync(join(LIB, "docs", "public", "images"), join(SITE, "public", "images"), { recursive: true });
+  },
+};
+// (not for `vitepress preview`: it serves the built site as it is)
+if (!process.argv.includes("preview")) for (const sync of Object.values(syncs)) sync();
+// `vitepress dev`: copy a repository's pages again when they change, so the preview stays live
+if (process.argv.includes("dev")) {
+  for (const [dir, sync] of Object.entries(syncs)) {
+    if (!existsSync(dir)) continue;
+    let timer: NodeJS.Timeout | undefined;
+    watch(dir, { recursive: true }, () => {
+      clearTimeout(timer);
+      timer = setTimeout(sync, 150);
+    });
+  }
+}
+
+function read(file: string, re: RegExp) {
+  try {
+    return readFileSync(file, "utf8").match(re)?.[1] ?? "?";
+  } catch {
+    return "?";
+  }
+}
+const fwVersion = read(join(FIRMWARE, "firmware", "version.mk"), /^VERSION = (\S+)/m);
+const appVersion = read(join(MANAGER, "Cargo.toml"), /^version = "([^"]+)"/m);
+const libVersion = read(join(LIB, "Cargo.toml"), /^version = "([^"]+)"/m);
+
+const firmware: DefaultTheme.SidebarItem[] = [
+  {
+    text: "Get started",
+    items: [
+      { text: "Overview", link: "/firmware/" },
+      { text: "Install", link: "/firmware/install" },
+    ],
+  },
+  {
+    text: "Playing",
+    items: [
+      { text: "The controls", link: "/firmware/controls" },
+      { text: "The Home screen", link: "/firmware/home" },
+      { text: "Presets and scenes", link: "/firmware/presets-and-scenes" },
+      { text: "Footswitch modes and lights", link: "/firmware/footswitches" },
+      { text: "The blocks", link: "/firmware/blocks" },
+      { text: "Tuner, Looper and Drums", link: "/firmware/tuner-looper-drums" },
+    ],
+  },
+  {
+    text: "Connecting",
+    items: [
+      { text: "MIDI, Bluetooth and USB audio", link: "/firmware/midi-bluetooth-usb" },
+      { text: "Your own amp models and IRs", link: "/firmware/amp-models-and-irs" },
+    ],
+  },
+  {
+    text: "Reference",
+    items: [
+      { text: "Settings", link: "/firmware/settings" },
+      { text: "DSP load and overloads", link: "/firmware/dsp-load" },
+      { text: "Releases", link: `${GH}/open-stomp-firmware/releases`, target: "_blank" },
+    ],
+  },
+];
+
+const manager: DefaultTheme.SidebarItem[] = [
+  {
+    text: "Get started",
+    items: [
+      { text: "Overview", link: "/manager/" },
+      { text: "Install", link: "/manager/install" },
+      { text: "Connect your pedal", link: "/manager/connect" },
+    ],
+  },
+  {
+    text: "Using the app",
+    items: [
+      { text: "Presets", link: "/manager/presets" },
+      { text: "Signal chain and effects", link: "/manager/signal-chain" },
+      { text: "NAM models and IRs", link: "/manager/nam-and-irs" },
+      { text: "Tuner, looper and drums", link: "/manager/tuner-looper-drums" },
+      { text: "Backup and restore", link: "/manager/backup" },
+      { text: "Pedal settings", link: "/manager/settings" },
+      { text: "Activity log", link: "/manager/activity-log" },
+      { text: "Updates", link: "/manager/updates" },
+      { text: "Themes", link: "/manager/themes" },
+    ],
+  },
+  {
+    text: "Help",
+    items: [{ text: "Troubleshooting", link: "/manager/troubleshooting" }],
+  },
+  {
+    text: "Develop the app",
+    items: [
+      { text: "Building", link: "/manager/building" },
+      { text: "Releasing", link: "/manager/releasing" },
+      { text: "Architecture", link: "/manager/architecture" },
+    ],
+  },
+  { text: "Changelog", link: "/manager/changelog" },
+];
+// a page the Manager adds later (Open Stomp firmware support) shows up without a change here
+if (existsSync(join(MANAGER, "docs", "open-stomp.md")))
+  (manager[1].items as DefaultTheme.SidebarItem[]).splice(0, 0, { text: "Open Stomp firmware", link: "/manager/open-stomp" });
+
+const library: DefaultTheme.SidebarItem[] = [
+  {
+    text: "Get started",
+    items: [
+      { text: "Overview", link: "/library/" },
+      { text: "Rust quick start", link: "/library/rust" },
+      { text: "Python quick start", link: "/library/python" },
+    ],
+  },
+  {
+    text: "Guides",
+    items: [
+      { text: "Connecting to the pedal", link: "/library/connecting" },
+      { text: "Reading pedal state", link: "/library/state" },
+      { text: "Live edits", link: "/library/live-edits" },
+      { text: "Presets and settings", link: "/library/presets" },
+      { text: "User AMP and IR slots", link: "/library/uploads" },
+      { text: "Converting NAM models and IRs", link: "/library/nam" },
+      { text: "Your own MIDI transport", link: "/library/transport" },
+      { text: "Replaying captures", link: "/library/replay" },
+    ],
+  },
+  {
+    text: "Reference",
+    items: [
+      { text: "Feature flags", link: "/library/features" },
+      { text: "Rust API (rustdoc)", link: "https://open-stomp.dev/api/open_stomp/", target: "_blank" },
+      { text: "Python API", link: "/library/python-api" },
+      { text: "Changelog", link: "/library/changelog" },
+    ],
+  },
+];
+
+const protocol: DefaultTheme.SidebarItem[] = [
+  {
+    text: "Basics",
+    items: [
+      { text: "Overview", link: "/protocol/" },
+      { text: "MIDI CC reference", link: "/protocol/midi-cc" },
+      { text: "SysEx framing", link: "/protocol/sysex" },
+      { text: "Commands", link: "/protocol/commands" },
+    ],
+  },
+  {
+    text: "Data",
+    items: [
+      { text: "Preset record", link: "/protocol/preset" },
+      { text: "Other records", link: "/protocol/records" },
+      { text: "NAM and IR uploads", link: "/protocol/uploads" },
+    ],
+  },
+  {
+    text: "Reverse engineering",
+    items: [
+      { text: "Capturing traffic", link: "/protocol/capturing" },
+      { text: "Static analysis", link: "/protocol/static-analysis" },
+      { text: "Open questions", link: "/protocol/open-questions" },
+    ],
+  },
+];
+
+export default defineConfig<DefaultTheme.Config & { appVersion: string; fwVersion: string }>({
+  title: "Open Stomp",
+  description:
+    "Open firmware and tools for the SORAN Dual Stomp Lite, Dual Stomp and Tiny Stomp: the Open Stomp firmware, Open Stomp Manager, the open-stomp library and the pedal's protocol.",
+  // "/" on open-stomp.dev; CI sets SITE_BASE for a preview under a path (jackmechem.github.io/open-stomp-site/)
+  base: process.env.SITE_BASE || "/",
+  cleanUrls: true,
+  lastUpdated: true,
+  // (CI checks the three repositories out into sources/)
+  srcExclude: ["README.md", "node_modules/**", "sources/**"],
+  // the firmware guide's pictures of the screen are styled by this class (custom.css)
+  transformPageData(page) {
+    if (page.relativePath.startsWith("firmware/")) page.frontmatter.pageClass = "firmware-guide";
+  },
+  vite: {
+    // the re-amp comparison's data is read from open-stomp-lib's tools/pedalsim/reamp_compare
+    resolve: { alias: { "@lib": LIB } },
+    server: { fs: { allow: [SITE, LIB] } },
+  },
+  head: [["link", { rel: "icon", href: `${process.env.SITE_BASE || "/"}logo.png` }]],
+  themeConfig: {
+    appVersion,
+    fwVersion,
+    logo: "/logo.png",
+    nav: [
+      { text: "Firmware", link: "/firmware/", activeMatch: "^/firmware/" },
+      { text: "Manager", link: "/manager/", activeMatch: "^/manager/" },
+      { text: "Library", link: "/library/", activeMatch: "^/library/" },
+      { text: "Protocol", link: "/protocol/", activeMatch: "^/protocol/" },
+      { text: "NAM & IR", link: "/nam/", activeMatch: "^/nam/" },
+      { text: "Compatibility", link: "/compatibility" },
+      { text: "Download", link: "/download" },
+      {
+        text: "Versions",
+        items: [
+          { text: `Open Stomp firmware ${fwVersion}`, link: `${GH}/open-stomp-firmware/releases` },
+          { text: `Open Stomp Manager ${appVersion}`, link: "/manager/changelog" },
+          { text: `open-stomp library ${libVersion}`, link: "/library/changelog" },
+        ],
+      },
+    ],
+    sidebar: { "/firmware/": firmware, "/manager/": manager, "/library/": library, "/protocol/": protocol },
+    socialLinks: [{ icon: "github", link: GH }],
+    search: { provider: "local" },
+    outline: { level: [2, 3] },
+    editLink: {
+      // runs in the browser too, so no outside variables
+      pattern: ({ filePath }) => {
+        const gh = "https://github.com/JackMechem";
+        if (filePath === "firmware/index.md") return `${gh}/open-stomp-firmware/edit/main/docs/guide/README.md`;
+        if (filePath.startsWith("firmware/")) return `${gh}/open-stomp-firmware/edit/main/docs/guide/${filePath.slice(9)}`;
+        if (filePath === "manager/changelog.md") return `${gh}/open-stomp-manager/edit/main/CHANGELOG.md`;
+        if (filePath.startsWith("manager/")) return `${gh}/open-stomp-manager/edit/main/docs/${filePath.slice(8)}`;
+        if (filePath === "library/changelog.md") return `${gh}/open-stomp-lib/edit/main/CHANGELOG.md`;
+        if (/^(library|protocol|nam)\//.test(filePath)) return `${gh}/open-stomp-lib/edit/main/docs/${filePath}`;
+        return `${gh}/open-stomp-site/edit/main/${filePath}`;
+      },
+      text: "Edit this page on GitHub",
+    },
+    footer: {
+      message: "Open Stomp firmware: GPL-3.0. Open Stomp Manager and the library: MIT or Apache-2.0. Not affiliated with SORAN.",
+    },
+  },
+});
