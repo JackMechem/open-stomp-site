@@ -92,6 +92,11 @@ function press(id: string, e: PointerEvent) {
 function release(id: string) {
   if (down.value[id]) pin(id, false);
 }
+// both footswitches at once (a mouse has one pointer): the TUNER line between them, or the C key
+function both(on: boolean, e?: PointerEvent) {
+  if (e) { e.preventDefault(); capture(e); }
+  if (on) { pin("fsl", true); pin("fsr", true); } else { release("fsl"); release("fsr"); }
+}
 
 // ---- the edit knob: drag (or wheel, or arrow keys) to turn it, tap or hold to press it ------------------------------
 let knob: { id: number; x: number; y: number; acc: number; turned: boolean; t: number; timer: any } | null = null;
@@ -168,12 +173,14 @@ function expUp(e: PointerEvent) {
 // ---- keys, while the pedal has the focus -------------------------------------------------------------------------
 const KEYS: Record<string, string> = { Enter: "edit", " ": "edit", Escape: "home", z: "fsl", x: "fsr" };
 function keyDown(e: KeyboardEvent) {
+  if (e.key.toLowerCase() === "c") { e.preventDefault(); if (!e.repeat) both(true); return; }
   if (e.key === "ArrowRight" || e.key === "ArrowUp") { turn(1); e.preventDefault(); return; }
   if (e.key === "ArrowLeft" || e.key === "ArrowDown") { turn(-1); e.preventDefault(); return; }
   const id = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   if (id) { e.preventDefault(); if (!e.repeat) pin(id, true); }
 }
 function keyUp(e: KeyboardEvent) {
+  if (e.key.toLowerCase() === "c") { both(false); return; }
   const id = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   if (id) release(id);
 }
@@ -240,7 +247,7 @@ onBeforeUnmount(() => {
   <div ref="wrap" class="pd-wrap">
     <div class="pd-fit" :style="{ height: (H * scale) + 'px' }">
       <div ref="stage" class="pd-stage" tabindex="0" :style="{ width: (compact ? BODY : W) + 'px', transform: `scale(${scale})` }"
-           aria-label="The pedal: its knob, buttons and footswitches. Keys: arrows turn the knob, Enter presses it, Esc is Home, Z and X the footswitches."
+           aria-label="The pedal: its knob, buttons and footswitches. Keys: arrows turn the knob, Enter presses it, Esc is Home, Z and X the footswitches, C both."
            @keydown="keyDown" @keyup="keyUp">
         <div class="pd-body">
           <!-- the screen -->
@@ -292,7 +299,10 @@ onBeforeUnmount(() => {
                     :aria-label="i ? 'Right footswitch' : 'Left footswitch'" @pointerdown="press(f.id, $event)"
                     @pointerup="release(f.id)" @pointercancel="release(f.id)" @contextmenu.prevent />
           </template>
-          <div class="pd-tuner"><span class="pd-fork" /><span>TUNER</span></div>
+          <button class="pd-tuner" :class="{ down: down.fsl && down.fsr }" aria-label="Both footswitches (hold: the tuner)"
+                  @pointerdown="both(true, $event)" @pointerup="both(false)" @pointercancel="both(false)" @contextmenu.prevent>
+            <span class="pd-fork" /><span>TUNER</span>
+          </button>
         </div>
 
         <!-- the expression pedal -->
@@ -379,9 +389,13 @@ onBeforeUnmount(() => {
 }
 .pd-fs.down { transform: translate(-50%, calc(-50% + 2px)) scale(0.97); }
 .pd-tuner {
-  position: absolute; left: 196px; width: 154px; top: 398px; display: flex; flex-direction: column; align-items: center;
-  border-top: 1.5px solid #59606a; padding-top: 10px; pointer-events: none;
+  position: absolute; left: 196px; width: 154px; top: 398px; height: 34px; display: flex; flex-direction: column;
+  align-items: center; border: 0; border-top: 1.5px solid #59606a; border-radius: 0; padding: 10px 0 0; background: none;
+  cursor: pointer;
 }
+.pd-tuner::before { content: ""; position: absolute; inset: -14px -6px -4px; border-radius: 8px; }
+.pd-tuner:hover::before { background: rgba(0, 0, 0, 0.05); }
+.pd-tuner.down::before { background: rgba(0, 0, 0, 0.1); }
 .pd-tuner span:last-child { font: 700 10.5px/1 var(--vp-font-family-base); letter-spacing: 0.1em; color: #3b4148; }
 .pd-fork { position: absolute; top: -9px; width: 14px; height: 16px; background: #c9cdd1; }
 .pd-fork::before {

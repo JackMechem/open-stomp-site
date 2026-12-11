@@ -14,10 +14,10 @@ switch scenes, open Settings.
 <ClientOnly><PedalDemo /></ClientOnly>
 
 - **Edit knob:** drag it, or use the mouse wheel, to turn it. Tap it to press it; hold it to pick up a block on Home.
-- **Footswitches:** tap one to go up or down a preset; tap both together for the next footswitch mode. Hold both for
-  the tuner (on a touch screen, with two fingers).
+- **Footswitches:** tap one to go up or down a preset. The **TUNER** line between them presses both at once: click it
+  for the next footswitch mode, hold it for the tuner (on a touch screen, two fingers work too).
 - **Keys** (click the pedal first): <kbd>←</kbd> <kbd>→</kbd> turn the knob, <kbd>Enter</kbd> presses it,
-  <kbd>Esc</kbd> is Home, <kbd>Z</kbd> and <kbd>X</kbd> are the footswitches.
+  <kbd>Esc</kbd> is Home, <kbd>Z</kbd> and <kbd>X</kbd> are the footswitches, <kbd>C</kbd> both.
 - **Expression pedal:** drag it down to press the toe, up to rock back to the heel; tap it for its toe switch.
 
 There's no sound: the amp models, cabs and effects don't run here, so the DSP load shown is an estimate. The presets,
