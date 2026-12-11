@@ -321,7 +321,26 @@ html:not(.dark) .dark-only {
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
 }
 @media (max-width: 959px) {
+  /* on a narrow screen the picture is in the page's flow, above the title, with room under it (VitePress's own
+     layout is for a square logo: a fixed box with negative margins, which put the screen against the title) */
+  .VPHero .image {
+    margin: 8px 0 32px;
+  }
+  .VPHero .image-container {
+    width: auto;
+    height: auto;
+  }
+  .VPHero .image-bg {
+    display: none;
+  }
   .VPHero .image-src {
+    position: relative;    /* in the flow, and above the glow behind it */
+    z-index: 1;
+    top: 0;
+    left: 0;
+    transform: none;
+    display: block;
+    margin: 0 auto;
     width: min(100%, 340px);
   }
 }
@@ -482,4 +501,44 @@ html:not(.dark) .dark-only {
 .badge.maybe {
   color: var(--vp-c-brand-1);
   background: var(--vp-c-brand-soft);
+}
+
+/* the Try it page (demo.md): a page layout, as wide as the home page's content */
+.demo-page {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 32px 24px 64px;
+}
+.demo-page h1 {
+  font-size: 32px;
+  line-height: 1.25;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.demo-page p,
+.demo-page li {
+  color: var(--vp-c-text-2);
+  line-height: 1.65;
+}
+.demo-page p,
+.demo-page ul {
+  margin: 12px 0;
+}
+.demo-page li + li {
+  margin-top: 4px;
+}
+.demo-page ul {
+  padding-left: 1.2em;
+  list-style: disc;
+}
+.demo-page a {
+  color: var(--vp-c-brand-1);
+  font-weight: 500;
+}
+.demo-page kbd {
+  font-size: 0.85em;
+  padding: 1px 6px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 4px;
+  background: var(--vp-c-bg-soft);
 }

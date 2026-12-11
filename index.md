@@ -14,6 +14,9 @@ hero:
       text: Install the firmware
       link: /firmware/install
     - theme: alt
+      text: Try it in your browser
+      link: /demo
+    - theme: alt
       text: User guide
       link: /firmware/
     - theme: alt
