@@ -48,11 +48,11 @@ const MODS = [
   ["gate", "GATE", [2, 26, 0]], ["od", "OD/FX", [2, 23, 0]], ["amp", "AMP", [1, 21, 0]], ["cab", "CAB", [2, 27, 0]],
   ["eq", "EQ", [3, 17, 0]], ["mod", "MOD", [1, 17, 0]], ["dly", "DEL", [1, 11, 0]], ["rev", "REV", [2, 14, 1]],
 ].map(([id, label, light], i) => ({ id: id as string, label: label as string, x: 58 + i * 70, light: light as number[] }));
-const SMALL = [["geq", "G-EQ"], ["sys", "SYS"], ["save", "SAVE"], ["home", "HOME"]].map(([id, label], i) => ({
-  id, label, x: 386 + i * 48,
+const SMALL = [["geq", "G-EQ", "Q"], ["sys", "SYS", "W"], ["save", "SAVE", "E"], ["home", "HOME", "R"]].map(([id, label, key], i) => ({
+  id, label, key, x: 386 + i * 48,
 }));
 // the printed pairs over the module buttons: x between the two buttons
-const PAIRS = [{ label: "LOOP", a: "eq", b: "mod", x: 373 }, { label: "DRUM", a: "dly", b: "rev", x: 513 }];
+const PAIRS = [{ label: "LOOP", key: "L", a: "eq", b: "mod", x: 373 }, { label: "DRUM", key: "D", a: "dly", b: "rev", x: 513 }];
 // the footswitch lights: blue (channel A) and yellow (B), active high (lights.h)
 const FS = [
   { id: "fsl", x: 136, blue: [2, 7], yellow: [2, 4] },
@@ -174,22 +174,37 @@ function expUp(e: PointerEvent) {
   edrag = null;
 }
 
-// ---- keys, while the pedal has the focus -------------------------------------------------------------------------
-const KEYS: Record<string, string> = { Enter: "edit", " ": "edit", Escape: "home", z: "fsl", x: "fsr" };
+// ---- keys: the whole pedal from the keyboard, anywhere on the page (not while typing, or with Ctrl / Cmd / Alt) ------
+// The labels drawn on the pedal (hidden on touch screens) say which key is which.
+const KEYS: Record<string, string> = {
+  enter: "edit", q: "geq", w: "sys", e: "save", r: "home", escape: "home", z: "fsl", x: "fsr", t: "toe",
+  "1": "gate", "2": "od", "3": "amp", "4": "cab", "5": "eq", "6": "mod", "7": "dly", "8": "rev",
+};
 const PAIR_KEYS: Record<string, { a: string; b: string }> = { c: FEET, l: PAIRS[0], d: PAIRS[1] };
+const keyName = (e: KeyboardEvent) => e.key.toLowerCase();
+function ours(e: KeyboardEvent) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return false;
+  const t = e.target as HTMLElement | null;
+  return !(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)));
+}
 function keyDown(e: KeyboardEvent) {
-  const pk = PAIR_KEYS[e.key.toLowerCase()];
-  if (pk) { e.preventDefault(); if (!e.repeat) pair(pk, true); return; }
-  if (e.key === "ArrowRight" || e.key === "ArrowUp") { turn(1); e.preventDefault(); return; }
-  if (e.key === "ArrowLeft" || e.key === "ArrowDown") { turn(-1); e.preventDefault(); return; }
-  const id = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
-  if (id) { e.preventDefault(); if (!e.repeat) pin(id, true); }
+  if (!ours(e) || state.value !== "running") return;
+  const k = keyName(e), pk = PAIR_KEYS[k], id = KEYS[k];
+  if (pk) { if (!e.repeat) pair(pk, true); }
+  else if (id) { if (!e.repeat) pin(id, true); }
+  else if (k === "arrowright") turn(1);
+  else if (k === "arrowleft") turn(-1);
+  else if (k === "arrowdown") setExp(expPos.value + 0.1);                // the expression pedal: toe down
+  else if (k === "arrowup") setExp(expPos.value - 0.1);                  // heel down
+  else if (k === "=" || k === "+") setMaster(master.value + 0.05);
+  else if (k === "-") setMaster(master.value - 0.05);
+  else return;
+  e.preventDefault();
 }
 function keyUp(e: KeyboardEvent) {
-  const pk = PAIR_KEYS[e.key.toLowerCase()];
-  if (pk) { pair(pk, false); return; }
-  const id = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
-  if (id) release(id);
+  const k = keyName(e), pk = PAIR_KEYS[k], id = KEYS[k];
+  if (pk) pair(pk, false);
+  else if (id) release(id);
 }
 
 // ---- drawing: the framebuffer, and the lights from the outputs' share of the last frame's ticks -------------------
@@ -228,6 +243,8 @@ function fit() {
 
 onMounted(async () => {
   fit();
+  window.addEventListener("keydown", keyDown);
+  window.addEventListener("keyup", keyUp);
   ro = new ResizeObserver(fit);
   if (wrap.value) ro.observe(wrap.value);
   raf = requestAnimationFrame(frame);
@@ -243,6 +260,8 @@ onMounted(async () => {
   }
 });
 onBeforeUnmount(() => {
+  window.removeEventListener("keydown", keyDown);
+  window.removeEventListener("keyup", keyUp);
   cancelAnimationFrame(raf);
   ro?.disconnect();
   for (const id of Object.keys(down.value)) release(id);
@@ -253,9 +272,9 @@ onBeforeUnmount(() => {
 <template>
   <div ref="wrap" class="pd-wrap">
     <div class="pd-fit" :style="{ height: (H * scale) + 'px' }">
-      <div ref="stage" class="pd-stage" tabindex="0" :style="{ width: (compact ? BODY : W) + 'px', transform: `scale(${scale})` }"
-           aria-label="The pedal: its knob, buttons and footswitches. Keys: arrows turn the knob, Enter presses it, Esc is Home, Z and X the footswitches, C both, L LOOP (EQ and MOD), D DRUM (DEL and REV)."
-           @keydown="keyDown" @keyup="keyUp">
+      <div ref="stage" class="pd-stage" :style="{ width: (compact ? BODY : W) + 'px', transform: `scale(${scale})` }"
+           aria-label="The pedal: its knob, buttons and footswitches. Each has its key written on it."
+          >
         <div class="pd-body">
           <!-- the screen -->
           <div class="pd-bezel">
@@ -269,36 +288,38 @@ onBeforeUnmount(() => {
           <!-- the knobs -->
           <div class="pd-knob pd-edit" :class="{ down: down.edit }" style="left: 430px; top: 92px"
                @pointerdown="knobDown" @pointermove="knobMove" @pointerup="knobUp" @pointercancel="knobUp" @wheel="knobWheel">
-            <div class="pd-knob-cap" :style="{ transform: `rotate(${editAngle}deg)` }"><i /></div>
+            <div class="pd-knob-cap" :style="{ transform: `rotate(${editAngle}deg)` }" />
           </div>
           <div class="pd-label" style="left: 430px; top: 146px">EDIT</div>
+          <div class="pd-keys" style="left: 430px; top: 161px"><kbd>&larr;</kbd><kbd>&rarr;</kbd><kbd>Enter</kbd></div>
           <div class="pd-knob pd-master" style="left: 540px; top: 92px"
                @pointerdown="masterDown" @pointermove="masterMove" @pointerup="mdrag = null" @pointercancel="mdrag = null"
                @wheel.prevent="setMaster(master + ($event.deltaY < 0 ? 0.04 : -0.04))">
             <div class="pd-knob-cap" :style="{ transform: `rotate(${-135 + 270 * master}deg)` }"><i /></div>
           </div>
           <div class="pd-label" style="left: 540px; top: 146px">MASTER</div>
+          <div class="pd-keys" style="left: 540px; top: 161px"><kbd>-</kbd><kbd>=</kbd></div>
 
           <!-- G-EQ, SYS, SAVE, HOME -->
           <template v-for="b in SMALL" :key="b.id">
-            <div class="pd-label" :style="{ left: b.x + 'px', top: '176px' }">{{ b.label }}</div>
-            <button class="pd-btn pd-small" :class="{ down: down[b.id] }" :style="{ left: b.x + 'px', top: '200px' }"
+            <div class="pd-label" :style="{ left: b.x + 'px', top: '190px' }">{{ b.label }}</div>
+            <button class="pd-btn pd-small" :class="{ down: down[b.id] }" :style="{ left: b.x + 'px', top: '214px' }"
                     :aria-label="b.label" @pointerdown="press(b.id, $event)" @pointerup="release(b.id)"
-                    @pointercancel="release(b.id)" @contextmenu.prevent />
+                    @pointercancel="release(b.id)" @contextmenu.prevent><span class="pd-cap">{{ b.key }}</span></button>
           </template>
 
           <!-- LOOP (EQ + MOD) and DRUM (DEL + REV): pressing the pair at once -->
           <button v-for="p in PAIRS" :key="p.label" class="pd-pair" :class="{ down: down[p.a] && down[p.b] }"
                   :style="{ left: p.x + 'px' }" :aria-label="`${p.label}: ${p.a} and ${p.b} together`"
                   @pointerdown="pair(p, true, $event)" @pointerup="pair(p, false)" @pointercancel="pair(p, false)"
-                  @contextmenu.prevent><span>{{ p.label }}</span></button>
+                  @contextmenu.prevent><span>{{ p.label }} <kbd>{{ p.key }}</kbd></span></button>
 
           <!-- the module buttons -->
           <template v-for="(m, i) in MODS" :key="m.id">
             <button class="pd-btn pd-mod" :class="{ down: down[m.id] }" :style="{ left: m.x + 'px', top: '300px' }"
                     :aria-label="m.label" @pointerdown="press(m.id, $event)" @pointerup="release(m.id)"
                     @pointercancel="release(m.id)" @contextmenu.prevent>
-              <i class="pd-led" :style="{ opacity: modLit[i] }" />
+              <i class="pd-led" :style="{ opacity: modLit[i] }" /><span class="pd-cap">{{ i + 1 }}</span>
             </button>
             <div class="pd-label" :style="{ left: m.x + 'px', top: '332px' }">{{ m.label }}</div>
           </template>
@@ -308,11 +329,11 @@ onBeforeUnmount(() => {
             <div class="pd-ring" :style="{ left: f.x + 'px', top: '404px', '--ring': fsCol[i], '--glow': fsGlow[i] }" />
             <button class="pd-btn pd-fs" :class="{ down: down[f.id] }" :style="{ left: f.x + 'px', top: '404px' }"
                     :aria-label="i ? 'Right footswitch' : 'Left footswitch'" @pointerdown="press(f.id, $event)"
-                    @pointerup="release(f.id)" @pointercancel="release(f.id)" @contextmenu.prevent />
+                    @pointerup="release(f.id)" @pointercancel="release(f.id)" @contextmenu.prevent><span class="pd-cap">{{ i ? 'X' : 'Z' }}</span></button>
           </template>
-          <button class="pd-tuner" :class="{ down: down.fsl && down.fsr }" aria-label="Both footswitches (hold: the tuner)"
+          <button class="pd-tuner" :class="{ down: down.fsl && down.fsr }" aria-label="Both footswitches (a hold: the tuner)"
                   @pointerdown="both(true, $event)" @pointerup="both(false)" @pointercancel="both(false)" @contextmenu.prevent>
-            <span class="pd-fork" /><span>TUNER</span>
+            <span>PRESS BOTH <kbd>C</kbd></span>
           </button>
         </div>
 
@@ -320,6 +341,7 @@ onBeforeUnmount(() => {
         <div v-if="!compact" class="pd-exp" @pointerdown="expDown" @pointermove="expMove" @pointerup="expUp" @pointercancel="expUp">
           <div class="pd-exp-pad" :style="{ '--tilt': expPos }" />
           <div class="pd-exp-pos"><i :style="{ top: (expPos * 100) + '%' }" /></div>
+          <div class="pd-keys pd-exp-keys"><kbd>&uarr;</kbd><kbd>&darr;</kbd><span>PEDAL</span><kbd>T</kbd><span>TOE SWITCH</span></div>
         </div>
       </div>
     </div>
@@ -367,7 +389,7 @@ onBeforeUnmount(() => {
 }
 .pd-btn.down { transform: translate(-50%, calc(-50% + 2px)); box-shadow: 0 1px 0 #101215, inset 0 1px 3px rgba(0, 0, 0, 0.5); }
 .pd-led {
-  position: absolute; inset: 9px 10px; border-radius: 4px; pointer-events: none;
+  position: absolute; inset: 7px 10px 14px; border-radius: 4px; pointer-events: none;
   background: radial-gradient(ellipse at center, #e9ffb0 0%, #9cf24a 45%, rgba(120, 230, 50, 0.2) 100%);
   box-shadow: 0 0 10px 3px rgba(150, 255, 80, 0.55);
 }
@@ -410,13 +432,7 @@ onBeforeUnmount(() => {
 .pd-tuner::before { content: ""; position: absolute; inset: -14px -6px -4px; border-radius: 8px; }
 .pd-tuner:hover::before { background: rgba(0, 0, 0, 0.05); }
 .pd-tuner.down::before { background: rgba(0, 0, 0, 0.1); }
-.pd-tuner span:last-child { font: 700 10.5px/1 var(--vp-font-family-base); letter-spacing: 0.1em; color: #3b4148; }
-.pd-fork { position: absolute; top: -9px; width: 14px; height: 16px; background: #c9cdd1; }
-.pd-fork::before {
-  content: ""; position: absolute; left: 3px; top: 0; width: 8px; height: 9px; border: 1.5px solid #59606a; border-top: 0;
-  border-radius: 0 0 4px 4px;
-}
-.pd-fork::after { content: ""; position: absolute; left: 6.25px; top: 9px; width: 1.5px; height: 7px; background: #59606a; }
+.pd-tuner span { font: 700 10.5px/1 var(--vp-font-family-base); letter-spacing: 0.1em; color: #3b4148; }
 .pd-exp { position: absolute; left: 604px; top: 14px; width: 290px; height: 432px; cursor: ns-resize; touch-action: none; }
 .pd-exp::before {
   content: ""; position: absolute; inset: 0; border-radius: 16px; background: linear-gradient(170deg, #d3d6d9, #aeb2b7);
@@ -439,6 +455,23 @@ onBeforeUnmount(() => {
 }
 .pd-exp-pos { position: absolute; right: -2px; top: 40px; bottom: 40px; width: 6px; border-radius: 3px; background: rgba(0, 0, 0, 0.15); pointer-events: none; }
 .pd-exp-pos i { position: absolute; left: -3px; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; background: var(--vp-c-brand-1); }
+/* the keys: printed on the buttons' faces, or small keycaps beside a label (not on touch screens) */
+.pd-cap {
+  position: absolute; left: 0; right: 0; bottom: 3px; text-align: center; pointer-events: none;
+  font: 600 8.5px/1 var(--vp-font-family-mono); color: rgba(255, 255, 255, 0.42);
+}
+.pd-small .pd-cap { bottom: auto; top: 50%; transform: translateY(-50%); }
+.pd-fs .pd-cap { bottom: auto; top: 50%; transform: translateY(-50%); font-size: 13px; color: rgba(40, 46, 52, 0.45); }
+.pd-keys { position: absolute; transform: translateX(-50%); display: flex; gap: 3px; pointer-events: none; white-space: nowrap; }
+.pd-keys kbd, .pd-pair kbd, .pd-tuner kbd {
+  display: inline-block; min-width: 14px; padding: 2px 4px 1px; border-radius: 3px; text-align: center;
+  font: 600 8.5px/1 var(--vp-font-family-mono); letter-spacing: 0; color: #4a5058;
+  background: rgba(255, 255, 255, 0.55); border: 1px solid rgba(0, 0, 0, 0.16); border-bottom-width: 2px;
+}
+.pd-pair span, .pd-tuner span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.pd-exp-keys { left: 50%; bottom: 3px; align-items: center; gap: 4px; font: 700 9px/1 var(--vp-font-family-base); letter-spacing: 0.06em; color: #4a5058; }
+.pd-exp-keys span { margin-right: 6px; }
+@media (hover: none) and (pointer: coarse) { .pd-cap, .pd-keys, .pd-pair kbd, .pd-tuner kbd { display: none; } }
 .pd-exp-slider { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 12px; font-size: 14px; color: var(--vp-c-text-2); }
 .pd-exp-slider input { flex: 1; min-width: 140px; }
 .pd-exp-slider button { padding: 4px 12px; border-radius: 6px; background: var(--vp-c-default-soft); font-size: 13px; }
