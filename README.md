@@ -2,8 +2,9 @@
 
 The website at [open-stomp.dev](https://open-stomp.dev): [VitePress](https://vitepress.dev), on GitHub Pages.
 
-Its own pages are the home page, [Download](download.md) and [Compatibility](compatibility.md). Everything else is
-kept next to the code it describes, and copied in when the site builds:
+Its own pages are the home page, [Download](download.md), [Compatibility](compatibility.md) and the
+[Contribute](contribute.md) overview. Everything else is kept next to the code it describes, and copied in when the
+site builds:
 
 | Section | From |
 |---|---|
@@ -11,6 +12,7 @@ kept next to the code it describes, and copied in when the site builds:
 | `/manager/` | [open-stomp-manager](https://github.com/JackMechem/open-stomp-manager)'s `docs` and `CHANGELOG.md` |
 | `/library/`, `/protocol/`, `/nam/` | [open-stomp-lib](https://github.com/JackMechem/open-stomp-lib)'s `docs` and `CHANGELOG.md` |
 | `/api/` | the library's rustdoc |
+| `/contribute/` | `contribute.md` here (its index); each repository's `CONTRIBUTING.md`, the firmware's `docs/dev/` and `docs/VERSIONING.md`, and this README |
 
 To change a page in those sections, change it in its repository: the "Edit this page" link on each page goes there.
 
