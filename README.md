@@ -14,6 +14,19 @@ kept next to the code it describes, and copied in when the site builds:
 
 To change a page in those sections, change it in its repository: the "Edit this page" link on each page goes there.
 
+## Stable and beta docs
+
+The site holds two sets of docs, chosen in the header's **Stable / Beta** menu:
+
+| | Where | Firmware and Manager pages from |
+|---|---|---|
+| **Stable** | the root (`open-stomp.dev/`) | their newest stable releases (tags) |
+| **Beta** | `open-stomp.dev/beta/` | their main branches: the newest betas and what's coming |
+
+The library's pages and this repository's own come from main in both. Each beta page starts with a note and a link to
+the same page in the stable docs. A local build is the stable docs from your checkouts as they are; to build the beta
+docs as CI does, add `SITE_CHANNEL=beta SITE_BASE=/beta/ SITE_OUT=.vitepress/dist/beta`.
+
 ## Building
 
 Check the three repositories out next to this one (or set `OPEN_STOMP_FIRMWARE`, `OPEN_STOMP_MANAGER` and
