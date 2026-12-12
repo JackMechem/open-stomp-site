@@ -260,6 +260,7 @@ const manager: DefaultTheme.SidebarItem[] = [
       { text: "Signal chain and effects", link: "/manager/signal-chain" },
       { text: "NAM models and IRs", link: "/manager/nam-and-irs" },
       { text: "Tuner, looper and drums", link: "/manager/tuner-looper-drums" },
+      ...mgrPages([["passthrough", "Passthrough"]]),
       { text: "Backup and restore", link: "/manager/backup" },
       { text: existsSync(join(MANAGER, "docs", "open-stomp-pedal.md")) ? "Settings" : "Pedal settings", link: "/manager/settings" },
       { text: "Activity log", link: "/manager/activity-log" },
