@@ -233,6 +233,7 @@ const firmware: DefaultTheme.SidebarItem[] = [
       { text: "Settings", link: "/firmware/settings" },
       { text: "DSP load and overloads", link: "/firmware/dsp-load" },
       ...(existsSync(join(FIRMWARE, "docs", "guide", "effect-modules.md")) ? [{ text: "Effect modules", link: "/firmware/effect-modules" }] : []),
+      ...(existsSync(join(FIRMWARE, "docs", "guide", "faq.md")) ? [{ text: "FAQ and troubleshooting", link: "/firmware/faq" }] : []),
       ...(existsSync(join(FIRMWARE, "firmware", "sdk", "README.md")) ? [{ text: "Writing effects (SDK)", link: "/firmware/sdk" }] : []),
       { text: "Releases", link: `${GH}/open-stomp-firmware/releases`, target: "_blank" },
     ],
