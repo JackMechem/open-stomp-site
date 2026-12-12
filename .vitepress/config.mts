@@ -76,8 +76,37 @@ const syncs: Record<string, () => void> = {
     if (existsSync(join(LIB, "docs", "public", "images"))) cpSync(join(LIB, "docs", "public", "images"), join(SITE, "public", "images"), { recursive: true });
   },
 };
+// The stable docs come from the releases, and a release's page can link to one that only the beta docs have yet (the
+// Manager's guide to a firmware page that's in the firmware's beta). Such a link goes to that page in the beta docs:
+// an HTML link, as it leaves this build (a Markdown one would be a dead link, or the router's).
+const SECTIONS = ["firmware", "manager", "library", "protocol", "nam"];
+function linkToBeta() {
+  if (CHANNEL !== "stable") return;
+  const exists = (path: string) => existsSync(join(SITE, `${path}.md`)) || existsSync(join(SITE, path, "index.md"));
+  const base = (process.env.SITE_BASE || "/").replace(/\/$/, "");
+  const walk = (dir: string) => {
+    for (const f of readdirSync(dir)) {
+      const p = join(dir, f);
+      if (statSync(p).isDirectory()) walk(p);
+      else if (f.endsWith(".md")) {
+        const md = readFileSync(p, "utf8");
+        const out = md.replace(/\[([^\]]+)\]\(\/((?:firmware|manager|library|protocol|nam)\/[^)#\s]*)(#[^)\s]*)?\)/g, (all, text: string, path: string, hash = "") =>
+          exists(path.replace(/\/$/, "") || path) || exists(join(path, "index"))
+            ? all
+            : `<a href="${base}/beta/${path}${hash}" target="_self">${text}</a> (beta)`,
+        );
+        if (out !== md) writeFileSync(p, out);
+      }
+    }
+  };
+  for (const d of SECTIONS) if (existsSync(join(SITE, d))) walk(join(SITE, d));
+}
+
 // (not for `vitepress preview`: it serves the built site as it is)
-if (!process.argv.includes("preview")) for (const sync of Object.values(syncs)) sync();
+if (!process.argv.includes("preview")) {
+  for (const sync of Object.values(syncs)) sync();
+  linkToBeta();
+}
 // `vitepress dev`: copy a repository's pages again when they change, so the preview stays live
 if (process.argv.includes("dev")) {
   for (const [dir, sync] of Object.entries(syncs)) {
@@ -85,7 +114,7 @@ if (process.argv.includes("dev")) {
     let timer: NodeJS.Timeout | undefined;
     watch(dir, { recursive: true }, () => {
       clearTimeout(timer);
-      timer = setTimeout(sync, 150);
+      timer = setTimeout(() => (sync(), linkToBeta()), 150);
     });
   }
 }
