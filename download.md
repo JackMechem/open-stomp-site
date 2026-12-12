@@ -7,6 +7,8 @@ import { data } from "./releases.data";
 const fw = data.firmware;
 const m = data.manager;
 const needs = fw.minManager ? ` ${fw.minManager} or newer` : "";
+const fwb = data.firmwareBeta;
+const mb = data.managerBeta;
 </script>
 
 # Download
@@ -40,6 +42,30 @@ pedal.
   Actions. <span v-if="fw.sha256">SHA-256: <code class="sha">{{ fw.sha256 }}</code></span>
 - Release notes and older versions: the <a :href="fw.page">release page</a>. Source:
   [open-stomp-firmware](https://github.com/JackMechem/open-stomp-firmware).
+
+<template v-if="fwb || mb">
+
+## Betas
+
+New features come out first as betas (pre-releases), for trying them early and reporting problems. They may have bugs.
+Going back to the stable release keeps your presets, NAM models and IRs. What's in them: the
+<a href="/beta/" target="_self">beta docs</a>.
+
+<ul>
+  <li v-if="mb">
+    <b>Open Stomp Manager {{ mb.version }}</b>: <a :href="mb.page">release page</a>. Or in the Manager:
+    <b>Settings &gt; About &gt; Updates &gt; Update Channel: Beta</b>, and it updates itself to each new beta (on Linux and Nix
+    it says when one is out; Nix: <code>github:JackMechem/open-stomp-manager/unstable</code>).
+  </li>
+  <li v-if="fwb">
+    <b>Open Stomp firmware {{ fwb.version }}</b><template v-if="fwb.build"> (build {{ fwb.build }})</template>:
+    <a :href="fwb.url">{{ fwb.file }}</a>, <a :href="fwb.page">release page</a>. The Manager's <b>Install</b> page offers
+    it beside the stable release<template v-if="fwb.recommendedManager">; it's made for Open Stomp Manager
+    {{ fwb.recommendedManager }}</template>.
+  </li>
+</ul>
+
+</template>
 
 ## The library
 

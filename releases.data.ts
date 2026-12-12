@@ -1,6 +1,7 @@
 // The newest Open Stomp firmware and Open Stomp Manager releases, for the Download and home pages. Read from GitHub
 // when the site builds (with CI's token when there is one); if GitHub can't be reached, from the versions in the
-// checkouts, with the file names the releases use.
+// checkouts, with the file names the releases use. Also the newest beta (pre-release) of each, when it's newer than
+// the stable release.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { FIRMWARE, GH, MANAGER } from "./.vitepress/sources";
@@ -14,6 +15,8 @@ export interface Firmware {
   page: string;
   /** the oldest Open Stomp Manager that installs it */
   minManager: string | null;
+  /** the Manager it was made for (shows all of its features) */
+  recommendedManager: string | null;
 }
 export interface Manager {
   version: string;
@@ -23,24 +26,45 @@ export interface Manager {
 export interface Releases {
   firmware: Firmware;
   manager: Manager;
+  firmwareBeta: Firmware | null;
+  managerBeta: Manager | null;
 }
 declare const data: Releases;
 export { data };
 
 type Asset = { name: string; browser_download_url: string };
-type GhRelease = { tag_name: string; html_url: string; assets: Asset[] };
+type GhRelease = { tag_name: string; html_url: string; assets: Asset[]; draft?: boolean; prerelease?: boolean };
 
-async function latest(repo: string): Promise<GhRelease | null> {
+async function api<T>(repo: string, path: string): Promise<T | null> {
   const headers: Record<string, string> = { accept: "application/vnd.github+json", "user-agent": "open-stomp-site" };
   if (process.env.GITHUB_TOKEN) headers.authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
   try {
-    const r = await fetch(`https://api.github.com/repos/JackMechem/${repo}/releases/latest`, { headers });
+    const r = await fetch(`https://api.github.com/repos/JackMechem/${repo}/${path}`, { headers });
     if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
-    return (await r.json()) as GhRelease;
+    return (await r.json()) as T;
   } catch (e) {
-    console.warn(`releases.data: ${repo}'s newest release not read (${e}); using the checkout's version`);
+    console.warn(`releases.data: ${repo}'s ${path} not read (${e})`);
     return null;
   }
+}
+
+const latest = (repo: string) => api<GhRelease>(repo, "releases/latest");
+
+/** "1.2.3-beta.1" → [1, 2, 3] */
+const parts = (v: string) => v.replace(/^v/, "").split("-")[0].split(".").map(Number);
+const newer = (a: string, b: string) => {
+  const [x, y] = [parts(a), parts(b)];
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
+  return false;
+};
+
+/** The newest published pre-release, if it's a beta of a version newer than the stable release `stable`. */
+async function newestBeta(repo: string, stable: string): Promise<GhRelease | null> {
+  const list = await api<GhRelease[]>(repo, "releases?per_page=30");
+  const beta = (list ?? [])
+    .filter((r) => !r.draft && r.prerelease && /^v?\d+\.\d+\.\d+-/.test(r.tag_name))
+    .sort((a, b) => (newer(a.tag_name, b.tag_name) ? -1 : newer(b.tag_name, a.tag_name) ? 1 : 0))[0];
+  return beta && newer(beta.tag_name, stable) ? beta : null;
 }
 
 async function text(url: string | undefined) {
@@ -61,14 +85,13 @@ function read(file: string, re: RegExp) {
   }
 }
 
-async function firmware(): Promise<Firmware> {
-  const gh = await latest("open-stomp-firmware");
+async function firmware(gh: GhRelease | null): Promise<Firmware> {
   const mk = join(FIRMWARE, "firmware", "version.mk");
   const version = gh?.tag_name.replace(/^v/, "") ?? read(mk, /^VERSION = (\S+)/m) ?? "?";
   const file = `open-stomp-${version}.bin`;
   const asset = (name: string) => gh?.assets.find((a) => a.name === name)?.browser_download_url;
   const manifest = await text(asset(`open-stomp-${version}.json`));
-  const m = manifest ? (JSON.parse(manifest) as { build?: number; sha256?: string; minManager?: string }) : {};
+  const m = manifest ? (JSON.parse(manifest) as { build?: number; sha256?: string; minManager?: string; recommendedManager?: string }) : {};
   const sha = m.sha256 ?? (await text(asset(`${file}.sha256`)))?.trim().split(/\s+/)[0] ?? null;
   const fromMk = !gh || read(mk, /^VERSION = (\S+)/m) === version;
   return {
@@ -79,11 +102,11 @@ async function firmware(): Promise<Firmware> {
     sha256: sha && /^[0-9a-f]{64}$/.test(sha) ? sha : null,
     page: gh?.html_url ?? `${GH}/open-stomp-firmware/releases`,
     minManager: m.minManager ?? (fromMk ? read(mk, /^MIN_MANAGER = (\S+)/m) : null),
+    recommendedManager: m.recommendedManager ?? null,
   };
 }
 
-async function manager(): Promise<Manager> {
-  const gh = await latest("open-stomp-manager");
+async function manager(gh: GhRelease | null): Promise<Manager> {
   const version = gh?.tag_name.replace(/^v/, "") ?? read(join(MANAGER, "Cargo.toml"), /^version = "([^"]+)"/m) ?? "?";
   const name = (platform: string) => `open-stomp-manager-v${version}-${platform}`;
   const url = (platform: string) =>
@@ -104,7 +127,9 @@ async function manager(): Promise<Manager> {
 
 export default {
   async load(): Promise<Releases> {
-    const [f, m] = await Promise.all([firmware(), manager()]);
-    return { firmware: f, manager: m };
+    const [fg, mg] = await Promise.all([latest("open-stomp-firmware"), latest("open-stomp-manager")]);
+    const [f, m] = await Promise.all([firmware(fg), manager(mg)]);
+    const [fb, mb] = await Promise.all([newestBeta("open-stomp-firmware", f.version), newestBeta("open-stomp-manager", m.version)]);
+    return { firmware: f, manager: m, firmwareBeta: fb && (await firmware(fb)), managerBeta: mb && (await manager(mb)) };
   },
 };

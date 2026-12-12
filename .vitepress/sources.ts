@@ -8,3 +8,7 @@ export const FIRMWARE = resolve(process.env.OPEN_STOMP_FIRMWARE ?? near("open-st
 export const MANAGER = resolve(process.env.OPEN_STOMP_MANAGER ?? near("open-stomp-manager"));
 export const LIB = resolve(process.env.OPEN_STOMP_LIB ?? near("open-stomp-lib"));
 export const GH = "https://github.com/JackMechem";
+
+// Which docs this build is (the site is built twice, .github/workflows/pages.yml): "stable", from the newest stable
+// releases, at the site's root, or "beta", from the main branches (the newest betas and what's coming), under /beta/.
+export const CHANNEL: "stable" | "beta" = process.env.SITE_CHANNEL === "beta" ? "beta" : "stable";

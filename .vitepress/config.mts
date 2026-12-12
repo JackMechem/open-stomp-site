@@ -1,11 +1,12 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, watch, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { defineConfig, type DefaultTheme } from "vitepress";
-import { FIRMWARE, GH, LIB, MANAGER, SITE } from "./sources";
+import { CHANNEL, FIRMWARE, GH, LIB, MANAGER, SITE } from "./sources";
 
 // The site's own pages are the home page, Download and Compatibility. The rest live next to the code they describe and
 // are copied in when the site builds (git-ignored here):
-//   firmware/                   open-stomp-firmware's docs/guide (its README.md is the section's index)
+//   firmware/                   open-stomp-firmware's docs/guide (its README.md is the section's index), and its
+//                               effect SDK's guide (firmware/sdk/README.md) as firmware/sdk.md when there is one
 //   manager/                    open-stomp-manager's docs, and its CHANGELOG.md
 //   library/, protocol/, nam/   open-stomp-lib's docs, and its CHANGELOG.md
 // Where the checkouts are: sources.ts.
@@ -49,6 +50,8 @@ function changelog(repoDir: string, repo: string, out: string) {
 const syncs: Record<string, () => void> = {
   [join(FIRMWARE, "docs", "guide")]: () => {
     copyDocs(join(FIRMWARE, "docs", "guide"), join(SITE, "firmware"), { "README.md": "index.md" });
+    const sdk = join(FIRMWARE, "firmware", "sdk", "README.md");
+    if (existsSync(sdk)) writeFileSync(join(SITE, "firmware", "sdk.md"), local(readFileSync(sdk, "utf8")));
     // the home page's screen pictures, as public files (a hero image isn't bundled)
     rmSync(join(SITE, "public", "screens"), { recursive: true, force: true });
     if (existsSync(join(SITE, "firmware", "images"))) cpSync(join(SITE, "firmware", "images"), join(SITE, "public", "screens"), { recursive: true });
@@ -96,6 +99,22 @@ function read(file: string, re: RegExp) {
 }
 const fwVersion = read(join(FIRMWARE, "firmware", "version.mk"), /^VERSION = (\S+)/m);
 const appVersion = read(join(MANAGER, "Cargo.toml"), /^version = "([^"]+)"/m);
+
+// The two sets of docs (sources.ts CHANNEL): CI says which releases each was built from; a local build is the
+// checkouts' versions. The stable docs are at the site's root, the beta docs under beta/ of it.
+const env = (name: string) => process.env[name]?.replace(/^v/, "") || null;
+const versions = {
+  stable: { firmware: env("SITE_FW_STABLE") ?? fwVersion, manager: env("SITE_MANAGER_STABLE") ?? appVersion },
+  // the newest betas, when there are ones newer than the stable releases
+  beta: { firmware: env("SITE_FW_BETA"), manager: env("SITE_MANAGER_BETA") },
+};
+const betaText = [versions.beta.firmware && `firmware ${versions.beta.firmware}`, versions.beta.manager && `Manager ${versions.beta.manager}`]
+  .filter(Boolean)
+  .join(", ");
+// Links from one set of docs to the other: plain links (target), not the router's, as they're separate builds.
+// VitePress puts the base in front of a link that starts with "/": "/../" from the beta docs is the site's root.
+const stableRoot = CHANNEL === "beta" ? "/../" : "/";
+const betaRoot = CHANNEL === "beta" ? "/" : "/beta/";
 const libVersion = read(join(LIB, "Cargo.toml"), /^version = "([^"]+)"/m);
 
 const firmware: DefaultTheme.SidebarItem[] = [
@@ -129,6 +148,8 @@ const firmware: DefaultTheme.SidebarItem[] = [
     items: [
       { text: "Settings", link: "/firmware/settings" },
       { text: "DSP load and overloads", link: "/firmware/dsp-load" },
+      ...(existsSync(join(FIRMWARE, "docs", "guide", "effect-modules.md")) ? [{ text: "Effect modules", link: "/firmware/effect-modules" }] : []),
+      ...(existsSync(join(FIRMWARE, "firmware", "sdk", "README.md")) ? [{ text: "Writing effects (SDK)", link: "/firmware/sdk" }] : []),
       { text: "Releases", link: `${GH}/open-stomp-firmware/releases`, target: "_blank" },
     ],
   },
@@ -236,12 +257,14 @@ const protocol: DefaultTheme.SidebarItem[] = [
   },
 ];
 
-export default defineConfig<DefaultTheme.Config & { appVersion: string; fwVersion: string }>({
+export default defineConfig<DefaultTheme.Config & { appVersion: string; fwVersion: string; channel: string; stableRoot: string; betaText: string }>({
   title: "Open Stomp",
   description:
     "Open firmware and tools for the SORAN Dual Stomp Lite, Dual Stomp and Tiny Stomp: the Open Stomp firmware, Open Stomp Manager, the open-stomp library and the pedal's protocol.",
   // "/" on open-stomp.dev; CI sets SITE_BASE for a preview under a path (jackmechem.github.io/open-stomp-site/)
   base: process.env.SITE_BASE || "/",
+  // CI builds the beta docs into the stable docs' beta/ folder
+  outDir: process.env.SITE_OUT || undefined,
   cleanUrls: true,
   lastUpdated: true,
   // (CI checks the three repositories out into sources/)
@@ -259,6 +282,10 @@ export default defineConfig<DefaultTheme.Config & { appVersion: string; fwVersio
   themeConfig: {
     appVersion,
     fwVersion,
+    channel: CHANNEL,
+    // the beta banner's link to the same page in the stable docs (theme/BetaBanner.vue)
+    stableRoot: (process.env.SITE_BASE || "/").replace(/beta\/$/, ""),
+    betaText,
     logo: "/logo.png",
     nav: [
       { text: "Firmware", link: "/firmware/", activeMatch: "^/firmware/" },
@@ -269,11 +296,33 @@ export default defineConfig<DefaultTheme.Config & { appVersion: string; fwVersio
       { text: "Compatibility", link: "/compatibility" },
       { text: "Download", link: "/download" },
       {
-        text: "Versions",
+        text: CHANNEL === "beta" ? "Beta" : "Stable",
         items: [
-          { text: `Open Stomp firmware ${fwVersion}`, link: `${GH}/open-stomp-firmware/releases` },
-          { text: `Open Stomp Manager ${appVersion}`, link: "/manager/changelog" },
-          { text: `open-stomp library ${libVersion}`, link: "/library/changelog" },
+          {
+            text: "Docs",
+            items: [
+              {
+                text: `Stable: firmware ${versions.stable.firmware}, Manager ${versions.stable.manager}`,
+                link: stableRoot,
+                target: "_self",
+                activeMatch: CHANNEL === "stable" ? "^/" : "^$never",
+              },
+              {
+                text: `Beta: ${betaText || "the newest, in development"}`,
+                link: betaRoot,
+                target: "_self",
+                activeMatch: CHANNEL === "beta" ? "^/" : "^$never",
+              },
+            ],
+          },
+          {
+            text: "Versions",
+            items: [
+              { text: `Open Stomp firmware ${fwVersion}`, link: `${GH}/open-stomp-firmware/releases` },
+              { text: `Open Stomp Manager ${appVersion}`, link: "/manager/changelog" },
+              { text: `open-stomp library ${libVersion}`, link: "/library/changelog" },
+            ],
+          },
         ],
       },
     ],
