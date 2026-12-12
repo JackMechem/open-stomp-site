@@ -233,11 +233,16 @@ const firmware: DefaultTheme.SidebarItem[] = [
       { text: "Settings", link: "/firmware/settings" },
       { text: "DSP load and overloads", link: "/firmware/dsp-load" },
       ...(existsSync(join(FIRMWARE, "docs", "guide", "effect-modules.md")) ? [{ text: "Effect modules", link: "/firmware/effect-modules" }] : []),
+      ...(existsSync(join(FIRMWARE, "docs", "guide", "faq.md")) ? [{ text: "FAQ and troubleshooting", link: "/firmware/faq" }] : []),
       ...(existsSync(join(FIRMWARE, "firmware", "sdk", "README.md")) ? [{ text: "Writing effects (SDK)", link: "/firmware/sdk" }] : []),
       { text: "Releases", link: `${GH}/open-stomp-firmware/releases`, target: "_blank" },
     ],
   },
 ];
+
+// a Manager page that its stable release may not have yet: listed only when the checkout has it
+const mgrPages = (pages: [string, string][]): DefaultTheme.SidebarItem[] =>
+  pages.filter(([file]) => existsSync(join(MANAGER, "docs", `${file}.md`))).map(([file, text]) => ({ text, link: `/manager/${file}` }));
 
 const manager: DefaultTheme.SidebarItem[] = [
   {
@@ -256,7 +261,7 @@ const manager: DefaultTheme.SidebarItem[] = [
       { text: "NAM models and IRs", link: "/manager/nam-and-irs" },
       { text: "Tuner, looper and drums", link: "/manager/tuner-looper-drums" },
       { text: "Backup and restore", link: "/manager/backup" },
-      { text: "Pedal settings", link: "/manager/settings" },
+      { text: existsSync(join(MANAGER, "docs", "open-stomp-pedal.md")) ? "Settings" : "Pedal settings", link: "/manager/settings" },
       { text: "Activity log", link: "/manager/activity-log" },
       { text: "Updates", link: "/manager/updates" },
       { text: "Themes", link: "/manager/themes" },
@@ -264,7 +269,7 @@ const manager: DefaultTheme.SidebarItem[] = [
   },
   {
     text: "Help",
-    items: [{ text: "Troubleshooting", link: "/manager/troubleshooting" }],
+    items: [{ text: "Troubleshooting", link: "/manager/troubleshooting" }, ...mgrPages([["faq", "FAQ"]])],
   },
   {
     text: "Develop the app",
@@ -279,6 +284,14 @@ const manager: DefaultTheme.SidebarItem[] = [
 // a page the Manager adds later (Open Stomp firmware support) shows up without a change here
 if (existsSync(join(MANAGER, "docs", "open-stomp.md")))
   (manager[1].items as DefaultTheme.SidebarItem[]).splice(0, 0, { text: "Open Stomp firmware", link: "/manager/open-stomp" });
+// the Open Stomp firmware's pages in the Manager (Manager docs PR #43)
+const osPages = mgrPages([
+  ["install-firmware", "Install the firmware"],
+  ["open-stomp-sound", "Sound and presets"],
+  ["open-stomp-models", "Models, IRs and modules"],
+  ["open-stomp-pedal", "Pedal settings, screen and status"],
+]);
+if (osPages.length) manager.splice(2, 0, { text: "Open Stomp firmware", items: osPages });
 
 // pages that a repository's stable release may not have yet (contribute())
 const hasFw = (file: string) => existsSync(join(FIRMWARE, file));
