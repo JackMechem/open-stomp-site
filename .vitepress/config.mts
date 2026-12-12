@@ -1,5 +1,5 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, watch, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { defineConfig, type DefaultTheme } from "vitepress";
 import { CHANNEL, FIRMWARE, GH, LIB, MANAGER, SITE } from "./sources";
 
@@ -9,10 +9,13 @@ import { CHANNEL, FIRMWARE, GH, LIB, MANAGER, SITE } from "./sources";
 //                               effect SDK's guide (firmware/sdk/README.md) as firmware/sdk.md when there is one
 //   manager/                    open-stomp-manager's docs, and its CHANGELOG.md
 //   library/, protocol/, nam/   open-stomp-lib's docs, and its CHANGELOG.md
+//   contribute/                 this repository's contribute.md as its index; each repository's CONTRIBUTING.md, the
+//                               firmware's docs/dev pages and docs/VERSIONING.md, and this repository's README.md
 // Where the checkouts are: sources.ts.
 
-// Links to the live site become links inside it, so they work on a preview too (/api is the rustdoc, not a page).
-const local = (md: string) => md.replace(/https:\/\/open-stomp\.dev\/(?!api\/)/g, "/");
+// Links to the live site become links inside it, so they work on a preview too (/api is the rustdoc, not a page, and
+// /beta/ the other set of docs).
+const local = (md: string) => md.replace(/https:\/\/open-stomp\.dev\/(?!api\/|beta\/)/g, "/");
 
 function copyDocs(from: string, to: string, rename: Record<string, string> = {}) {
   rmSync(to, { recursive: true, force: true });
@@ -47,6 +50,56 @@ function changelog(repoDir: string, repo: string, out: string) {
   writeFileSync(out, local(md));
 }
 
+// A page from a repository's root or its docs that isn't in a copied section (CONTRIBUTING.md, docs/dev/...): its
+// relative links go to the site's page for that file when there is one (page()), else to the file on GitHub.
+// Returns whether the file was there.
+function repoPage(repoDir: string, repo: string, file: string, out: string, page: (path: string) => string | undefined) {
+  const from = join(repoDir, file);
+  if (!existsSync(from)) return false;
+  const md = readFileSync(from, "utf8").replace(/\]\((?!https?:|#|mailto:|\/)([^)\s]+)\)/g, (_, link: string) => {
+    const at = link.indexOf("#");
+    const [path, hash] = at < 0 ? [link, ""] : [link.slice(0, at), link.slice(at)];
+    const p = posix.normalize(posix.join(posix.dirname(file), path)).replace(/\/$/, "");
+    return `](${page(p) ?? `${GH}/${repo}/blob/main/${p}`}${hash})`;
+  });
+  writeFileSync(out, local(md));
+  return true;
+}
+// The site pages for files of each repository (a path from the repository's root), for repoPage
+const md2page = (p: string, dir: string, to: string) => {
+  if (p === dir) return `${to}/`;
+  if (!p.startsWith(`${dir}/`) || !p.endsWith(".md")) return undefined;
+  const name = p.slice(dir.length + 1, -3);
+  return name === "README" || name === "index" ? `${to}/` : name.includes("/") ? undefined : `${to}/${name}`;
+};
+const CONTRIB_FIRMWARE: Record<string, string> = {
+  "CONTRIBUTING.md": "firmware",
+  "docs/dev/architecture.md": "firmware-architecture",
+  "docs/VERSIONING.md": "firmware-versions",
+};
+const firmwarePage = (p: string) =>
+  CONTRIB_FIRMWARE[p] ? `/contribute/${CONTRIB_FIRMWARE[p]}` : p === "firmware/sdk/README.md" ? "/firmware/sdk" : md2page(p, "docs/guide", "/firmware");
+const managerPage = (p: string) =>
+  ({ "CONTRIBUTING.md": "/contribute/manager", "CHANGELOG.md": "/manager/changelog" })[p] ?? md2page(p, "docs", "/manager");
+const libPage = (p: string) =>
+  ({ "CONTRIBUTING.md": "/contribute/library", "CHANGELOG.md": "/library/changelog", "docs/compatibility.md": "/compatibility" })[p] ??
+  md2page(p, "docs/library", "/library") ?? md2page(p, "docs/protocol", "/protocol") ?? md2page(p, "docs/nam", "/nam");
+const sitePage = (p: string) => ({ "download.md": "/download", "compatibility.md": "/compatibility", "contribute.md": "/contribute/" })[p];
+
+// contribute/: for contributors to any of the four repositories. A page a repository doesn't have yet (the stable
+// docs come from releases) is left out, and links to it go to the beta docs (linkToBeta).
+function contribute() {
+  const to = join(SITE, "contribute");
+  rmSync(to, { recursive: true, force: true });
+  mkdirSync(to, { recursive: true });
+  writeFileSync(join(to, "index.md"), local(readFileSync(join(SITE, "contribute.md"), "utf8")));
+  for (const [file, name] of Object.entries(CONTRIB_FIRMWARE))
+    repoPage(FIRMWARE, "open-stomp-firmware", file, join(to, `${name}.md`), firmwarePage);
+  repoPage(MANAGER, "open-stomp-manager", "CONTRIBUTING.md", join(to, "manager.md"), managerPage);
+  repoPage(LIB, "open-stomp-lib", "CONTRIBUTING.md", join(to, "library.md"), libPage);
+  repoPage(SITE, "open-stomp-site", "README.md", join(to, "site.md"), sitePage);
+}
+
 const syncs: Record<string, () => void> = {
   [join(FIRMWARE, "docs", "guide")]: () => {
     copyDocs(join(FIRMWARE, "docs", "guide"), join(SITE, "firmware"), { "README.md": "index.md" });
@@ -75,11 +128,13 @@ const syncs: Record<string, () => void> = {
     rmSync(join(SITE, "public", "images"), { recursive: true, force: true });
     if (existsSync(join(LIB, "docs", "public", "images"))) cpSync(join(LIB, "docs", "public", "images"), join(SITE, "public", "images"), { recursive: true });
   },
+  // (a live preview follows the firmware's docs/; a change to a CONTRIBUTING.md or contribute.md needs a restart)
+  [join(FIRMWARE, "docs")]: contribute,
 };
 // The stable docs come from the releases, and a release's page can link to one that only the beta docs have yet (the
 // Manager's guide to a firmware page that's in the firmware's beta). Such a link goes to that page in the beta docs:
 // an HTML link, as it leaves this build (a Markdown one would be a dead link, or the router's).
-const SECTIONS = ["firmware", "manager", "library", "protocol", "nam"];
+const SECTIONS = ["firmware", "manager", "library", "protocol", "nam", "contribute"];
 function linkToBeta() {
   if (CHANNEL !== "stable") return;
   const exists = (path: string) => existsSync(join(SITE, `${path}.md`)) || existsSync(join(SITE, path, "index.md"));
@@ -90,7 +145,7 @@ function linkToBeta() {
       if (statSync(p).isDirectory()) walk(p);
       else if (f.endsWith(".md")) {
         const md = readFileSync(p, "utf8");
-        const out = md.replace(/\[([^\]]+)\]\(\/((?:firmware|manager|library|protocol|nam)\/[^)#\s]*)(#[^)\s]*)?\)/g, (all, text: string, path: string, hash = "") =>
+        const out = md.replace(/\[([^\]]+)\]\(\/((?:firmware|manager|library|protocol|nam|contribute)\/[^)#\s]*)(#[^)\s]*)?\)/g, (all, text: string, path: string, hash = "") =>
           exists(path.replace(/\/$/, "") || path) || exists(join(path, "index"))
             ? all
             : `<a href="${base}/beta/${path}${hash}" target="_self">${text}</a> (beta)`,
@@ -225,6 +280,38 @@ const manager: DefaultTheme.SidebarItem[] = [
 if (existsSync(join(MANAGER, "docs", "open-stomp.md")))
   (manager[1].items as DefaultTheme.SidebarItem[]).splice(0, 0, { text: "Open Stomp firmware", link: "/manager/open-stomp" });
 
+// pages that a repository's stable release may not have yet (contribute())
+const hasFw = (file: string) => existsSync(join(FIRMWARE, file));
+const contributeBar: DefaultTheme.SidebarItem[] = [
+  { text: "Overview", link: "/contribute/" },
+  {
+    text: "Firmware",
+    items: [
+      ...(hasFw("CONTRIBUTING.md") ? [{ text: "Contributing", link: "/contribute/firmware" }] : []),
+      ...(hasFw("docs/dev/architecture.md") ? [{ text: "Architecture", link: "/contribute/firmware-architecture" }] : []),
+      ...(hasFw("firmware/sdk/README.md") ? [{ text: "Writing effects (SDK)", link: "/firmware/sdk" }] : []),
+      { text: "Versions and releases", link: "/contribute/firmware-versions" },
+    ],
+  },
+  {
+    text: "Manager",
+    items: [
+      { text: "Contributing", link: "/contribute/manager" },
+      { text: "Building", link: "/manager/building" },
+      { text: "Architecture", link: "/manager/architecture" },
+      { text: "Releasing", link: "/manager/releasing" },
+    ],
+  },
+  {
+    text: "Library",
+    items: [
+      { text: "Contributing", link: "/contribute/library" },
+      { text: "Protocol", link: "/protocol/" },
+    ],
+  },
+  { text: "Website", items: [{ text: "Building the site", link: "/contribute/site" }] },
+];
+
 const library: DefaultTheme.SidebarItem[] = [
   {
     text: "Get started",
@@ -296,8 +383,8 @@ export default defineConfig<DefaultTheme.Config & { appVersion: string; fwVersio
   outDir: process.env.SITE_OUT || undefined,
   cleanUrls: true,
   lastUpdated: true,
-  // (CI checks the three repositories out into sources/)
-  srcExclude: ["README.md", "node_modules/**", "sources/**"],
+  // (CI checks the three repositories out into sources/; contribute.md is copied to contribute/index.md)
+  srcExclude: ["README.md", "contribute.md", "node_modules/**", "sources/**"],
   // the firmware guide's pictures of the screen are styled by this class (custom.css)
   transformPageData(page) {
     if (page.relativePath.startsWith("firmware/")) page.frontmatter.pageClass = "firmware-guide";
@@ -324,6 +411,7 @@ export default defineConfig<DefaultTheme.Config & { appVersion: string; fwVersio
       { text: "NAM & IR", link: "/nam/", activeMatch: "^/nam/" },
       { text: "Compatibility", link: "/compatibility" },
       { text: "Download", link: "/download" },
+      { text: "Contribute", link: "/contribute/", activeMatch: "^/contribute/" },
       {
         text: CHANNEL === "beta" ? "Beta" : "Stable",
         items: [
@@ -355,7 +443,7 @@ export default defineConfig<DefaultTheme.Config & { appVersion: string; fwVersio
         ],
       },
     ],
-    sidebar: { "/firmware/": firmware, "/manager/": manager, "/library/": library, "/protocol/": protocol },
+    sidebar: { "/firmware/": firmware, "/manager/": manager, "/library/": library, "/protocol/": protocol, "/contribute/": contributeBar },
     socialLinks: [{ icon: "github", link: GH }],
     search: { provider: "local" },
     outline: { level: [2, 3] },
@@ -369,6 +457,16 @@ export default defineConfig<DefaultTheme.Config & { appVersion: string; fwVersio
         if (filePath.startsWith("manager/")) return `${gh}/open-stomp-manager/edit/main/docs/${filePath.slice(8)}`;
         if (filePath === "library/changelog.md") return `${gh}/open-stomp-lib/edit/main/CHANGELOG.md`;
         if (/^(library|protocol|nam)\//.test(filePath)) return `${gh}/open-stomp-lib/edit/main/docs/${filePath}`;
+        const contribute: Record<string, string> = {
+          "contribute/index.md": "open-stomp-site/edit/main/contribute.md",
+          "contribute/firmware.md": "open-stomp-firmware/edit/main/CONTRIBUTING.md",
+          "contribute/firmware-architecture.md": "open-stomp-firmware/edit/main/docs/dev/architecture.md",
+          "contribute/firmware-versions.md": "open-stomp-firmware/edit/main/docs/VERSIONING.md",
+          "contribute/manager.md": "open-stomp-manager/edit/main/CONTRIBUTING.md",
+          "contribute/library.md": "open-stomp-lib/edit/main/CONTRIBUTING.md",
+          "contribute/site.md": "open-stomp-site/edit/main/README.md",
+        };
+        if (contribute[filePath]) return `${gh}/${contribute[filePath]}`;
         return `${gh}/open-stomp-site/edit/main/${filePath}`;
       },
       text: "Edit this page on GitHub",
