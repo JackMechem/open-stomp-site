@@ -2,8 +2,8 @@
 
 The website at [open-stomp.dev](https://open-stomp.dev): [VitePress](https://vitepress.dev), on GitHub Pages.
 
-Its own pages are the home page, [Download](download.md), [Compatibility](compatibility.md) and the
-[Contribute](contribute.md) overview. Everything else is kept next to the code it describes, and copied in when the
+Its own pages are the home page, [Download](download.md), [Compatibility](compatibility.md), the
+[Contribute](contribute.md) overview and [the cleanup cycle](cleanup-cycle.md). Everything else is kept next to the code it describes, and copied in when the
 site builds:
 
 | Section | From |
@@ -13,7 +13,7 @@ site builds:
 | `/manager/` | [open-stomp-manager](https://github.com/JackMechem/open-stomp-manager)'s `docs` and `CHANGELOG.md` |
 | `/library/`, `/protocol/`, `/nam/` | [open-stomp-lib](https://github.com/JackMechem/open-stomp-lib)'s `docs` and `CHANGELOG.md` |
 | `/api/` | the library's rustdoc |
-| `/contribute/` | `contribute.md` here (its index); each repository's `CONTRIBUTING.md`, the firmware's `docs/dev/` and `docs/VERSIONING.md`, open-stomp-effects' `README.md`, and this README |
+| `/contribute/` | `contribute.md` here (its index) and `cleanup-cycle.md`; each repository's `CONTRIBUTING.md`, the firmware's `docs/dev/` and `docs/VERSIONING.md`, open-stomp-effects' `README.md`, and this README |
 
 To change a page in those sections, change it in its repository: the "Edit this page" link on each page goes there.
 

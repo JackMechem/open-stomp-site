@@ -28,6 +28,8 @@ The **Edit this page on GitHub** link at the bottom of each page opens the right
 - **Docs with the change.** A change users would notice updates the guide page that describes it.
 - **Firmware and Manager together.** A firmware feature the Manager shows needs a pull request in each, linked to
   each other.
+- **Cleanups follow a checklist.** Every so often the code gets a pass that changes no features, only clarity, size
+  and stability: [the cleanup cycle](/contribute/cleanup-cycle).
 
 ## Releases and betas
 

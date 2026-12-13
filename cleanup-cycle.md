@@ -1,0 +1,90 @@
+# The Cleanup Cycle
+
+Open Stomp gets a cleanup pass every so often: no new features, just making the code we have clearer, smaller and
+more stable. This page is the checklist, so each pass is done the same way, whoever does it. The first one ran on
+2026-12-13; [what it changed](#past-cycles) is at the end.
+
+The goals, in order:
+
+1. **Stability on the pedal.** Nothing a cleanup changes may make the pedal less reliable. A bug found on the way is
+   fixed, with a test.
+2. **No more code space.** The pedal's app has a fixed amount of fast memory (ITCM), shared with the effect modules.
+   At the end of a cycle the app (`v7-ui.bin`) and its resource area (`v7-ui-res.bin`) must be no bigger than when it
+   started.
+3. **Readable and modular code** that follows the project's conventions, as efficient as it was or more so.
+4. **No new features.** A feature idea found on the way becomes an issue for later.
+
+## Before you start
+
+- Start from an up-to-date `main` in each repository and check that the tests pass there.
+- **Firmware: record the baseline.** Build `main` into its own directory and note the sizes:
+
+  ```sh
+  cd firmware
+  nix develop -c make -j16 OUT=build-base build-base/v7-ui.bin
+  ls -l build-base/v7-ui.bin build-base/v7-ui-res.bin
+  nix develop -c ../tests/run_all.sh build-base
+  ```
+
+  The build is reproducible: the same source gives the same bytes, so `cmp` against a release's build tells you
+  whether a change touched the code at all.
+- Look through the open issues first. Anything urgent (a crash, a hang, something users hit) is fixed before the
+  cleanup starts.
+
+## The order
+
+One repository at a time: the **firmware**, then **the Manager**, then **the library**. Within one, one file at a
+time, and within a file one function at a time.
+
+## Three passes per file, then one for the codebase
+
+### 1. Each function
+
+For every function in the file, ask:
+
+- Is this the best way to do it?
+- Is it more complicated than it needs to be?
+- Is there a more efficient way?
+- Should it be split into smaller functions?
+- Would an abstraction make it simpler?
+- **Am I solving a real maintenance problem now, or guessing at future needs?** Only the first justifies a change.
+
+Change what the answers call for. Keep each change small enough to review.
+
+### 2. The whole file
+
+When every function has been looked at, ask the same questions about the file as a whole, and about the code that
+uses it: is the file's job clear, are things in the right file, do its callers work around something it should do
+for them, is something done twice?
+
+### 3. The whole codebase
+
+After the last file of a repository, ask the questions once more for the repository as a whole: duplicated helpers,
+modules that should be merged or split, conventions that drifted apart.
+
+## For every change
+
+- **An issue for every problem found**, then a branch and a pull request that refers to it (`Refs #N`). Issues are
+  closed by the maintainer once the fix has been tested on a pedal, not by the pull request.
+- **Tests stay green.** A fix comes with a test that fails without it. A refactor keeps every existing test passing
+  without changing what the test expects.
+- **Firmware: size check.** Build and compare `v7-ui.bin` and `v7-ui-res.bin` with the baseline. A fix may cost a few
+  bytes; the cycle as a whole must end at or below the baseline.
+- **Docs as you go, not at the end.** When you have understood a part well enough to change it, write down what it
+  does and why it was built that way: the firmware's [features](/contribute/firmware-features) page, the Manager's
+  [architecture](/manager/architecture). Do this in the same pull request as the change.
+- **Hardware.** Anything that changes what runs on the pedal is tried on a pedal before a release. Ask the
+  maintainer to flash a test build when a change needs it, and say which pedal.
+
+## What a cleanup doesn't do
+
+- Change behaviour users can see, unless it's a bug. A deliberate behaviour change gets a setting to switch back.
+- Rename things across the USB protocol, the preset format or the module format. The Manager, saved presets and
+  installed modules depend on them.
+- Rewrite working code in a new style just for style. Readability is the reason, not taste.
+
+## Past cycles
+
+| Date | What it changed |
+|---|---|
+| 2026-12-13 | The first cycle. See the firmware, Manager and library changelogs under **Unreleased**. |
