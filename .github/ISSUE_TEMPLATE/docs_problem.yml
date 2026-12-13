@@ -1,0 +1,18 @@
+name: Problem with the site or a page
+description: Something on open-stomp.dev is wrong, missing, unclear or broken
+labels: [documentation]
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      placeholder: "https://open-stomp.dev/firmware/settings"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What's wrong?
+      description: What it says, what it should say, or what you couldn't find.
+    validations:
+      required: true

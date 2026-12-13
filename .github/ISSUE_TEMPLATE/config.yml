@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions
+    url: https://github.com/JackMechem/open-stomp-firmware/discussions
+    about: Questions about the pedal, the firmware or the app.
+  - name: A problem with the firmware
+    url: https://github.com/JackMechem/open-stomp-firmware/issues
+    about: Bugs and feature requests for the pedal itself.
+  - name: A problem with Open Stomp Manager
+    url: https://github.com/JackMechem/open-stomp-manager/issues
+    about: Bugs and feature requests for the app.
