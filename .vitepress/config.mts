@@ -85,6 +85,7 @@ const md2page = (p: string, dir: string, to: string) => {
 const CONTRIB_FIRMWARE: Record<string, string> = {
   "CONTRIBUTING.md": "firmware",
   "docs/dev/architecture.md": "firmware-architecture",
+  "docs/dev/features.md": "firmware-features",
   "docs/VERSIONING.md": "firmware-versions",
 };
 const firmwarePage = (p: string) =>
@@ -95,7 +96,8 @@ const managerPage = (p: string) =>
 const libPage = (p: string) =>
   ({ "CONTRIBUTING.md": "/contribute/library", "CHANGELOG.md": "/library/changelog", "docs/compatibility.md": "/compatibility" })[p] ??
   md2page(p, "docs/library", "/library") ?? md2page(p, "docs/protocol", "/protocol") ?? md2page(p, "docs/nam", "/nam");
-const sitePage = (p: string) => ({ "download.md": "/download", "compatibility.md": "/compatibility", "contribute.md": "/contribute/" })[p];
+const sitePage = (p: string) =>
+  ({ "download.md": "/download", "compatibility.md": "/compatibility", "contribute.md": "/contribute/", "cleanup-cycle.md": "/contribute/cleanup-cycle" })[p];
 
 // The effects library (open-stomp-effects, its main branch in both sets of docs): each effects/<id>/ has the effect's
 // effect.h and a README.md (the effect's name as its title, a one-paragraph description, then its knobs).
@@ -212,6 +214,7 @@ function contribute() {
   repoPage(MANAGER, "open-stomp-manager", "CONTRIBUTING.md", join(to, "manager.md"), managerPage);
   repoPage(LIB, "open-stomp-lib", "CONTRIBUTING.md", join(to, "library.md"), libPage);
   repoPage(SITE, "open-stomp-site", "README.md", join(to, "site.md"), sitePage);
+  repoPage(SITE, "open-stomp-site", "cleanup-cycle.md", join(to, "cleanup-cycle.md"), sitePage);
   const fx = effectsPages(effects());
   const fxReadme = repoPage(EFFECTS, "open-stomp-effects", "README.md", join(to, "effects.md"), fx);
   repoPage(EFFECTS, "open-stomp-effects", "CONTRIBUTING.md", join(to, "effects-contributing.md"), fx);
@@ -426,11 +429,13 @@ if (osPages.length) manager.splice(2, 0, { text: "Open Stomp firmware", items: o
 const hasFw = (file: string) => existsSync(join(FIRMWARE, file));
 const contributeBar: DefaultTheme.SidebarItem[] = [
   { text: "Overview", link: "/contribute/" },
+  { text: "The cleanup cycle", link: "/contribute/cleanup-cycle" },
   {
     text: "Firmware",
     items: [
       ...(hasFw("CONTRIBUTING.md") ? [{ text: "Contributing", link: "/contribute/firmware" }] : []),
       ...(hasFw("docs/dev/architecture.md") ? [{ text: "Architecture", link: "/contribute/firmware-architecture" }] : []),
+      ...(hasFw("docs/dev/features.md") ? [{ text: "Features: how and why", link: "/contribute/firmware-features" }] : []),
       { text: "Versions and releases", link: "/contribute/firmware-versions" },
     ],
   },
@@ -535,7 +540,7 @@ export default defineConfig<DefaultTheme.Config & { appVersion: string; fwVersio
   // (CI checks the other repositories out into sources/; contribute.md is copied to contribute/index.md, and
   // effects-library.md is the template of firmware/effects-library.md; CONTRIBUTING, CODE_OF_CONDUCT and SECURITY
   // are for GitHub)
-  srcExclude: ["README.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md", "contribute.md", "effects-library.md", "node_modules/**", "sources/**"],
+  srcExclude: ["README.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md", "contribute.md", "cleanup-cycle.md", "effects-library.md", "node_modules/**", "sources/**"],
   // the firmware guide's pictures of the screen are styled by this class (custom.css)
   transformPageData(page) {
     if (page.relativePath.startsWith("firmware/")) page.frontmatter.pageClass = "firmware-guide";
