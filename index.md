@@ -26,7 +26,7 @@ hero:
 features:
   - icon: 🎛️
     title: Open Stomp firmware
-    details: A NAM amp and IR cab, 10 drives, 9 modulations, 5 delays, 5 reverbs and a wah, in a free chain of up to 12 blocks. Four scenes per preset, a looper, a tuner, a drum machine, MIDI and USB audio.
+    details: A NAM amp and IR cab, 10 drives, 9 modulations, 5 delays, 5 reverbs and a wah, in a free chain of up to 12 blocks, and more effects to install from the effects library. Four scenes per preset, a looper, a tuner, a drum machine, MIDI and USB audio.
     link: /firmware/
     linkText: User guide
   - icon: 💻

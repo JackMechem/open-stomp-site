@@ -1,11 +1,12 @@
 name: Site
-# Builds the site (VitePress) from this repository's pages and the docs of open-stomp-firmware, open-stomp-manager and
-# open-stomp-lib, adds the library's rustdoc under /api, and publishes it to GitHub Pages (Settings > Pages > Source:
+# Builds the site (VitePress) from this repository's pages and the docs of open-stomp-firmware, open-stomp-manager,
+# open-stomp-lib and open-stomp-effects, adds the library's rustdoc under /api, and publishes it to GitHub Pages (Settings > Pages > Source:
 # "GitHub Actions"). It builds two sets of docs: the stable docs at the root, from the firmware's and the Manager's
 # newest stable releases, and the beta docs under /beta/, from their main branches (the newest betas and what's
-# coming). The library's docs come from its main branch in both. It builds on every push to main here; every 30 minutes it also checks the three repositories, and
+# coming). The library's docs and the effects library come from their main branches in both. It builds on every push
+# to main here; every 30 minutes it also checks the other repositories, and
 # rebuilds when a main branch, a tag or a newest release differs from the ones the live site was built from
-# (sources.ref on the site). All four repositories are public, so the build needs no token of its own.
+# (sources.ref on the site). All five repositories are public, so the build needs no token of its own.
 on:
   push:
     branches: [main]
@@ -56,7 +57,7 @@ jobs:
             echo "manager_stable=$manager_stable"; echo "manager_beta=$manager_beta"
           } | tee -a "$GITHUB_OUTPUT"
           {
-            for r in open-stomp-firmware open-stomp-manager open-stomp-lib; do
+            for r in open-stomp-firmware open-stomp-manager open-stomp-lib open-stomp-effects; do
               git ls-remote "https://github.com/JackMechem/$r" HEAD 'refs/tags/v*'
             done
             echo "$fw_stable $fw_beta $manager_stable $manager_beta"
@@ -104,6 +105,11 @@ jobs:
         with:
           repository: JackMechem/open-stomp-lib
           path: sources/open-stomp-lib
+      # the effects library: main, for both sets of docs
+      - uses: actions/checkout@v5
+        with:
+          repository: JackMechem/open-stomp-effects
+          path: sources/open-stomp-effects
       - id: pages
         uses: actions/configure-pages@v5
       - name: Install ALSA headers
@@ -119,6 +125,7 @@ jobs:
       - name: Build the site
         env:
           OPEN_STOMP_LIB: ${{ github.workspace }}/sources/open-stomp-lib
+          OPEN_STOMP_EFFECTS: ${{ github.workspace }}/sources/open-stomp-effects
           # "/" on the custom domain, "/open-stomp-site/" before it has one
           BASE: ${{ steps.pages.outputs.base_path }}/
           # the Download page reads the newest releases with it (GitHub's API limits anonymous requests)

@@ -27,6 +27,10 @@ jobs:
         with:
           repository: JackMechem/open-stomp-lib
           path: sources/open-stomp-lib
+      - uses: actions/checkout@v5
+        with:
+          repository: JackMechem/open-stomp-effects
+          path: sources/open-stomp-effects
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
         with:
@@ -39,4 +43,4 @@ jobs:
           pnpm install --frozen-lockfile
           src=$GITHUB_WORKSPACE/sources
           OPEN_STOMP_FIRMWARE=$src/open-stomp-firmware OPEN_STOMP_MANAGER=$src/open-stomp-manager \
-            OPEN_STOMP_LIB=$src/open-stomp-lib pnpm build
+            OPEN_STOMP_LIB=$src/open-stomp-lib OPEN_STOMP_EFFECTS=$src/open-stomp-effects pnpm build
