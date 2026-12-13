@@ -41,6 +41,9 @@ function copyDocs(from: string, to: string, rename: Record<string, string> = {})
 }
 
 // A changelog as a site page: its links are relative to the repository root, so point them at GitHub.
+// whether the firmware has a CHANGELOG.md (from 1.1.0; older stable tags don't)
+const fwChangelog = existsSync(join(FIRMWARE, "CHANGELOG.md"));
+
 function changelog(repoDir: string, repo: string, out: string) {
   if (!existsSync(join(repoDir, "CHANGELOG.md"))) return;
   const md = readFileSync(join(repoDir, "CHANGELOG.md"), "utf8").replace(
@@ -78,7 +81,8 @@ const CONTRIB_FIRMWARE: Record<string, string> = {
   "docs/VERSIONING.md": "firmware-versions",
 };
 const firmwarePage = (p: string) =>
-  CONTRIB_FIRMWARE[p] ? `/contribute/${CONTRIB_FIRMWARE[p]}` : p === "firmware/sdk/README.md" ? "/firmware/sdk" : md2page(p, "docs/guide", "/firmware");
+  CONTRIB_FIRMWARE[p] ? `/contribute/${CONTRIB_FIRMWARE[p]}` : p === "firmware/sdk/README.md" ? "/firmware/sdk"
+    : p === "CHANGELOG.md" && fwChangelog ? "/firmware/changelog" : md2page(p, "docs/guide", "/firmware");
 const managerPage = (p: string) =>
   ({ "CONTRIBUTING.md": "/contribute/manager", "CHANGELOG.md": "/manager/changelog" })[p] ?? md2page(p, "docs", "/manager");
 const libPage = (p: string) =>
@@ -105,6 +109,7 @@ const syncs: Record<string, () => void> = {
     copyDocs(join(FIRMWARE, "docs", "guide"), join(SITE, "firmware"), { "README.md": "index.md" });
     const sdk = join(FIRMWARE, "firmware", "sdk", "README.md");
     if (existsSync(sdk)) writeFileSync(join(SITE, "firmware", "sdk.md"), local(readFileSync(sdk, "utf8")));
+    changelog(FIRMWARE, "open-stomp-firmware", join(SITE, "firmware", "changelog.md"));
     // the home page's screen pictures, as public files (a hero image isn't bundled)
     rmSync(join(SITE, "public", "screens"), { recursive: true, force: true });
     if (existsSync(join(SITE, "firmware", "images"))) cpSync(join(SITE, "firmware", "images"), join(SITE, "public", "screens"), { recursive: true });
@@ -235,6 +240,7 @@ const firmware: DefaultTheme.SidebarItem[] = [
       ...(existsSync(join(FIRMWARE, "docs", "guide", "effect-modules.md")) ? [{ text: "Effect modules", link: "/firmware/effect-modules" }] : []),
       ...(existsSync(join(FIRMWARE, "docs", "guide", "faq.md")) ? [{ text: "FAQ and troubleshooting", link: "/firmware/faq" }] : []),
       ...(existsSync(join(FIRMWARE, "firmware", "sdk", "README.md")) ? [{ text: "Writing effects (SDK)", link: "/firmware/sdk" }] : []),
+      ...(fwChangelog ? [{ text: "Changelog", link: "/firmware/changelog" }] : []),
       { text: "Releases", link: `${GH}/open-stomp-firmware/releases`, target: "_blank" },
     ],
   },
@@ -424,6 +430,15 @@ export default defineConfig<DefaultTheme.Config & { appVersion: string; fwVersio
       { text: "Protocol", link: "/protocol/", activeMatch: "^/protocol/" },
       { text: "NAM & IR", link: "/nam/", activeMatch: "^/nam/" },
       { text: "Compatibility", link: "/compatibility" },
+      {
+        text: "Changelog",
+        activeMatch: "/changelog$",
+        items: [
+          ...(fwChangelog ? [{ text: "Firmware", link: "/firmware/changelog" }] : [{ text: "Firmware (releases)", link: `${GH}/open-stomp-firmware/releases` }]),
+          { text: "Manager", link: "/manager/changelog" },
+          { text: "Library", link: "/library/changelog" },
+        ],
+      },
       { text: "Download", link: "/download" },
       { text: "Contribute", link: "/contribute/", activeMatch: "^/contribute/" },
       {
@@ -449,7 +464,7 @@ export default defineConfig<DefaultTheme.Config & { appVersion: string; fwVersio
           {
             text: "Versions",
             items: [
-              { text: `Open Stomp firmware ${fwVersion}`, link: `${GH}/open-stomp-firmware/releases` },
+              { text: `Open Stomp firmware ${fwVersion}`, link: fwChangelog ? "/firmware/changelog" : `${GH}/open-stomp-firmware/releases` },
               { text: `Open Stomp Manager ${appVersion}`, link: "/manager/changelog" },
               { text: `open-stomp library ${libVersion}`, link: "/library/changelog" },
             ],
