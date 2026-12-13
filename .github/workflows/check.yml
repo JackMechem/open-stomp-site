@@ -1,0 +1,42 @@
+name: Check
+# Builds the site for each pull request, from the main branches of the other repositories, so a change that breaks the
+# build (a dead link, a bad page) shows before it's merged. Publishing is pages.yml.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v5
+        with:
+          repository: JackMechem/open-stomp-firmware
+          path: sources/open-stomp-firmware
+      - uses: actions/checkout@v5
+        with:
+          repository: JackMechem/open-stomp-manager
+          path: sources/open-stomp-manager
+      - uses: actions/checkout@v5
+        with:
+          repository: JackMechem/open-stomp-lib
+          path: sources/open-stomp-lib
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Build the site
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          pnpm install --frozen-lockfile
+          src=$GITHUB_WORKSPACE/sources
+          OPEN_STOMP_FIRMWARE=$src/open-stomp-firmware OPEN_STOMP_MANAGER=$src/open-stomp-manager \
+            OPEN_STOMP_LIB=$src/open-stomp-lib pnpm build

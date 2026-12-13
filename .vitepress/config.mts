@@ -404,7 +404,7 @@ export default defineConfig<DefaultTheme.Config & { appVersion: string; fwVersio
   cleanUrls: true,
   lastUpdated: true,
   // (CI checks the three repositories out into sources/; contribute.md is copied to contribute/index.md)
-  srcExclude: ["README.md", "contribute.md", "node_modules/**", "sources/**"],
+  srcExclude: ["README.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md", "contribute.md", "node_modules/**", "sources/**"],
   // the firmware guide's pictures of the screen are styled by this class (custom.css)
   transformPageData(page) {
     if (page.relativePath.startsWith("firmware/")) page.frontmatter.pageClass = "firmware-guide";
