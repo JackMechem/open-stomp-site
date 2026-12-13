@@ -90,6 +90,16 @@ modules that should be merged or split, conventions that drifted apart.
 - **Also build the other targets.** `ui/ui.c` and the app's headers are also built by `harness/ui_preview` and the
   browser demo (`sim/build.sh`, needs `nix shell nixpkgs#emscripten`). A change that breaks only those still breaks
   the docs site.
+- **Manager: the checks.** `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` and
+  `pnpm build` in `app/` (type check and bundle). For a change to the interface, also try it in the running app
+  against the emulated pedal: the firmware's `tools/pedal_pty.py` runs the firmware behind a serial port, and the
+  Manager's `tools/dev/webdriver.py` drives the app (click, scroll, read values) on an off-screen display.
+- **Library: the checks.** Clippy and the tests in all three feature sets (default, `--features ble`,
+  `--no-default-features`), `cargo doc --no-deps`, and `cargo clippy -p open-stomp-python` for the Python bindings.
+- **A check must not write into the source tree.** Type-check the Manager with `pnpm typecheck` or `pnpm build`
+  (`tsc --noEmit`), never `tsc -b`: that writes a `.js` file beside every source file, Vite then loads those instead
+  of the sources, and the app runs stale code. Before a commit, `git status --ignored` shows anything a tool left
+  behind; stage files by name, not with `git add -A`.
 - **Docs as you go, not at the end.** When you have understood a part well enough to change it, write down what it
   does and why it was built that way: the firmware's [features](/contribute/firmware-features) page, the Manager's
   [architecture](/manager/architecture). Do this in the same pull request as the change.
@@ -107,4 +117,4 @@ modules that should be merged or split, conventions that drifted apart.
 
 | Date | What it changed |
 |---|---|
-| 2026-12-13 | The first cycle. See the firmware, Manager and library changelogs under **Unreleased**. |
+| 2026-12-13 | The first cycle. Firmware: about 2.7 KB less code, `main.c` split into feature headers, every DSP change bit-identical and every screen pixel-identical (firmware PR #44; left for next time: #47, the settings section of `main.c`). Manager: the Open Stomp worker split into parts, shared helpers for repeated code, the knobs' shared behaviour in `controls.ts` (Manager PR #60). Library: three repeated checks written once (library PR #19). Details in each changelog under **Unreleased**. |
