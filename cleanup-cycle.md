@@ -68,6 +68,10 @@ modules that should be merged or split, conventions that drifted apart.
   closed by the maintainer once the fix has been tested on a pedal, not by the pull request.
 - **Tests stay green.** A fix comes with a test that fails without it. A refactor keeps every existing test passing
   without changing what the test expects.
+- **Firmware DSP: prove it bit-exact.** Most DSP tests check properties (bounded, silent when off ...), not the exact
+  samples, so they can miss a refactor that changes the sound slightly. For any change under `firmware/dsp/` that is
+  meant to change nothing, run `nix develop -c ../tests/dsp_exact.sh main` from `firmware/`: it must print
+  `IDENTICAL`. Mind the order of floating-point operations: `a * b / c` and `a * (b / c)` round differently.
 - **Firmware: size check.** Build and compare `v7-ui.bin` and `v7-ui-res.bin` with the baseline. A fix may cost a few
   bytes; the cycle as a whole must end at or below the baseline.
 - **Docs as you go, not at the end.** When you have understood a part well enough to change it, write down what it
