@@ -11,12 +11,13 @@ Each repository has its own contributing guide. Start with the one for the part 
 | Part | Repository | Start with |
 |---|---|---|
 | The firmware: everything that runs on the pedal with Open Stomp, and its user guide | [open-stomp-firmware](https://github.com/JackMechem/open-stomp-firmware) | [Contributing to the firmware](/contribute/firmware), then [Firmware architecture](/contribute/firmware-architecture) |
-| An effect the pedal installs | open-stomp-firmware (`firmware/sdk`) | [Writing effects (SDK)](/firmware/sdk) |
+| An effect for anyone to install from the Manager | [open-stomp-effects](https://github.com/JackMechem/open-stomp-effects) | [The effects repository](/contribute/effects), and the firmware's [effect SDK](/firmware/sdk) |
 | Open Stomp Manager, the desktop app | [open-stomp-manager](https://github.com/JackMechem/open-stomp-manager) | [Contributing to the Manager](/contribute/manager), then [Building](/manager/building) and [Architecture](/manager/architecture) |
 | The library for SORAN's firmware, its protocol docs and NAM / IR conversion | [open-stomp-lib](https://github.com/JackMechem/open-stomp-lib) | [Contributing to the library](/contribute/library), then the [Protocol](/protocol/) pages |
 | This website | [open-stomp-site](https://github.com/JackMechem/open-stomp-site) | [The website](/contribute/site) |
 
-The pages in the Firmware, Manager, Library, Protocol and NAM & IR sections live next to the code they describe.
+The pages in the Firmware, Manager, Library, Protocol and NAM & IR sections live next to the code they describe (the
+[Effects library](/firmware/effects-library) page lists the effects from their own READMEs).
 The **Edit this page on GitHub** link at the bottom of each page opens the right file.
 
 ## How changes are made

@@ -1,16 +1,19 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, watch, writeFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { defineConfig, type DefaultTheme } from "vitepress";
-import { CHANNEL, FIRMWARE, GH, LIB, MANAGER, SITE } from "./sources";
+import { CHANNEL, EFFECTS, FIRMWARE, GH, LIB, MANAGER, SITE } from "./sources";
 
 // The site's own pages are the home page, Download and Compatibility. The rest live next to the code they describe and
 // are copied in when the site builds (git-ignored here):
 //   firmware/                   open-stomp-firmware's docs/guide (its README.md is the section's index), and its
-//                               effect SDK's guide (firmware/sdk/README.md) as firmware/sdk.md when there is one
+//                               effect SDK's guide (firmware/sdk/README.md) as firmware/sdk.md when there is one;
+//                               firmware/effects-library.md: this repository's effects-library.md with every effect
+//                               of open-stomp-effects (effectsLibrary())
 //   manager/                    open-stomp-manager's docs, and its CHANGELOG.md
 //   library/, protocol/, nam/   open-stomp-lib's docs, and its CHANGELOG.md
 //   contribute/                 this repository's contribute.md as its index; each repository's CONTRIBUTING.md, the
-//                               firmware's docs/dev pages and docs/VERSIONING.md, and this repository's README.md
+//                               firmware's docs/dev pages and docs/VERSIONING.md, open-stomp-effects' README.md (and
+//                               CONTRIBUTING.md), and this repository's README.md
 // Where the checkouts are: sources.ts.
 
 // Links to the live site become links inside it, so they work on a preview too (/api is the rustdoc, not a page, and
@@ -59,14 +62,18 @@ function changelog(repoDir: string, repo: string, out: string) {
 function repoPage(repoDir: string, repo: string, file: string, out: string, page: (path: string) => string | undefined) {
   const from = join(repoDir, file);
   if (!existsSync(from)) return false;
-  const md = readFileSync(from, "utf8").replace(/\]\((?!https?:|#|mailto:|\/)([^)\s]+)\)/g, (_, link: string) => {
+  writeFileSync(out, local(repoLinks(readFileSync(from, "utf8"), repo, file, page)));
+  return true;
+}
+// a file's relative links (file: its path from the repository's root): to page(path) when that has one, else GitHub
+function repoLinks(md: string, repo: string, file: string, page: (path: string) => string | undefined = () => undefined) {
+  return md.replace(/\]\((?!https?:|#|mailto:|\/)([^)\s]+)\)/g, (_, link: string) => {
     const at = link.indexOf("#");
     const [path, hash] = at < 0 ? [link, ""] : [link.slice(0, at), link.slice(at)];
     const p = posix.normalize(posix.join(posix.dirname(file), path)).replace(/\/$/, "");
-    return `](${page(p) ?? `${GH}/${repo}/blob/main/${p}`}${hash})`;
+    const to = page(p);
+    return `](${to ? (to.includes("#") ? to : to + hash) : `${GH}/${repo}/blob/main/${p}${hash}`})`;
   });
-  writeFileSync(out, local(md));
-  return true;
 }
 // The site pages for files of each repository (a path from the repository's root), for repoPage
 const md2page = (p: string, dir: string, to: string) => {
@@ -90,18 +97,129 @@ const libPage = (p: string) =>
   md2page(p, "docs/library", "/library") ?? md2page(p, "docs/protocol", "/protocol") ?? md2page(p, "docs/nam", "/nam");
 const sitePage = (p: string) => ({ "download.md": "/download", "compatibility.md": "/compatibility", "contribute.md": "/contribute/" })[p];
 
+// The effects library (open-stomp-effects, its main branch in both sets of docs): each effects/<id>/ has the effect's
+// effect.h and a README.md (the effect's name as its title, a one-paragraph description, then its knobs).
+const hasEffects = existsSync(join(EFFECTS, "effects"));
+const hasEffectsContributing = existsSync(join(EFFECTS, "CONTRIBUTING.md"));
+const KINDS: Record<string, string> = { Drive: "OD/FX", Mod: "Mod", Delay: "Delay", Reverb: "Reverb" };
+type Effect = { id: string; name: string; slug: string; block?: string; stereo?: boolean; author?: string; body: string };
+function effects(): Effect[] {
+  if (!hasEffects) return [];
+  const dir = join(EFFECTS, "effects");
+  const list: Effect[] = [];
+  for (const id of readdirSync(dir)) {
+    const readme = join(dir, id, "README.md");
+    if (!existsSync(readme)) continue;
+    const md = readFileSync(readme, "utf8").replace(/\r\n/g, "\n");
+    const h = existsSync(join(dir, id, "effect.h")) ? readFileSync(join(dir, id, "effect.h"), "utf8") : "";
+    const title = md.match(/^#\s+(.+?)[\s#]*$/m);
+    const info = h.match(/os::Info\s*\{\s*"((?:[^"\\]|\\.)*)"\s*,\s*os::Kind::(\w+)\s*\}/);
+    const body = (title ? md.slice(md.indexOf(title[0]) + title[0].length) : md).trim();
+    // what the README says ("OD/FX block, mono.") when effect.h doesn't
+    const said = body.match(/\b(OD\/FX|Mod|Delay|Reverb) block, (mono|stereo)\b/i);
+    list.push({
+      id,
+      name: title?.[1] ?? info?.[1] ?? id,
+      slug: "",
+      block: info ? (KINDS[info[2]] ?? info[2]) : said?.[1],
+      stereo: info ? /\.stereo\(\s*\)/.test(h) : said ? said[2].toLowerCase() === "stereo" : undefined,
+      author: h.match(/\.author\(\s*"((?:[^"\\]|\\.)*)"\s*\)/)?.[1],
+      body,
+    });
+  }
+  list.sort((a, b) => a.name.localeCompare(b.name));
+  // each effect's anchor on the page: from its name (names are unique in the library), else its id
+  const slugs = new Set<string>();
+  for (const e of list) {
+    const s = (t: string) => t.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    e.slug = s(e.name) || s(e.id);
+    if (slugs.has(e.slug)) e.slug = `${e.slug}-${s(e.id)}`;
+    slugs.add(e.slug);
+  }
+  return list;
+}
+// The site pages for the effects repository's files (repoPage)
+const effectsPages = (list: Effect[]) => (p: string) => {
+  if (p === "README.md") return "/contribute/effects";
+  if (p === "CONTRIBUTING.md" && hasEffectsContributing) return "/contribute/effects-contributing";
+  const id = p.match(/^effects\/([^/]+)(?:\/README\.md)?$/)?.[1];
+  const e = list.find((e) => e.id === id);
+  return e ? `/firmware/effects-library#${e.slug}` : undefined;
+};
+// Markdown from anyone's README, made safe for the site: outside code, a "<" would be read as HTML (and by Vue, which
+// fails the build on a tag that isn't closed), and its headings go under the effect's own (### in the page).
+const safe = (md: string) =>
+  md
+    .split(/(```[\s\S]*?```|`[^`\n]*`)/)
+    .map((part, i) => (i % 2 ? part : part.replace(/</g, "&lt;").replace(/^(#{1,4})(?=\s)/gm, "##$1")))
+    .join("");
+const oneLine = (t: string) => t.replace(/\s*\n\s*/g, " ").replace(/\|/g, "\\|").trim();
+
+// firmware/effects-library.md: this repository's effects-library.md, with the effects where it says <!-- effects -->
+function effectsLibrary() {
+  const out = join(SITE, "firmware", "effects-library.md");
+  rmSync(out, { force: true });
+  if (!hasEffects) return;
+  const list = effects();
+  const pages = effectsPages(list);
+  const repo = "open-stomp-effects";
+  const sound = (e: Effect) => (e.stereo === undefined ? undefined : e.stereo ? "stereo" : "mono");
+  const parts = list.map((e) => {
+    const file = `effects/${e.id}/README.md`;
+    // pictures from the repository itself, then the other links
+    const body = repoLinks(
+      e.body.replace(/!\[([^\]]*)\]\((?!https?:|\/)([^)\s]+)\)/g, (_, alt: string, path: string) =>
+        `![${alt}](https://raw.githubusercontent.com/JackMechem/${repo}/main/${posix.normalize(posix.join(posix.dirname(file), path))})`),
+      repo,
+      file,
+      pages,
+    );
+    const facts = [
+      e.block && `${e.block} block`,
+      sound(e),
+      e.author && `by ${e.author}`,
+      `id \`${e.id}\``,
+      `[source](${GH}/${repo}/tree/main/effects/${e.id})`,
+    ].filter(Boolean);
+    return `### ${safe(e.name)} {#${e.slug}}\n\n*${safe(facts.join(" · "))}*\n\n${safe(body)}\n`;
+  });
+  const table = [
+    "| Effect | Block | What it does |",
+    "|---|---|---|",
+    ...list.map((e) => {
+      // its description's first sentence
+      const description = oneLine(e.body.split(/\n\s*\n/)[0] ?? "");
+      const first = description.match(/^.*?[.!?](?=\s+[A-Z0-9]|$)/)?.[0] ?? description;
+      return `| [${oneLine(e.name)}](#${e.slug}) | ${[e.block, sound(e)].filter(Boolean).join(", ")} | ${first} |`;
+    }),
+  ].join("\n");
+  const generated = list.length
+    ? `::: v-pre\n\n${safe(table)}\n\n${parts.join("\n")}\n:::`
+    : "There are no effects in the library yet.";
+  const template = readFileSync(join(SITE, "effects-library.md"), "utf8");
+  const md = template.includes("<!-- effects -->") ? template.replace("<!-- effects -->", () => generated) : `${template}\n${generated}\n`;
+  writeFileSync(out, local(md));
+}
+
 // contribute/: for contributors to any of the four repositories. A page a repository doesn't have yet (the stable
 // docs come from releases) is left out, and links to it go to the beta docs (linkToBeta).
 function contribute() {
   const to = join(SITE, "contribute");
   rmSync(to, { recursive: true, force: true });
   mkdirSync(to, { recursive: true });
-  writeFileSync(join(to, "index.md"), local(readFileSync(join(SITE, "contribute.md"), "utf8")));
   for (const [file, name] of Object.entries(CONTRIB_FIRMWARE))
     repoPage(FIRMWARE, "open-stomp-firmware", file, join(to, `${name}.md`), firmwarePage);
   repoPage(MANAGER, "open-stomp-manager", "CONTRIBUTING.md", join(to, "manager.md"), managerPage);
   repoPage(LIB, "open-stomp-lib", "CONTRIBUTING.md", join(to, "library.md"), libPage);
   repoPage(SITE, "open-stomp-site", "README.md", join(to, "site.md"), sitePage);
+  const fx = effectsPages(effects());
+  const fxReadme = repoPage(EFFECTS, "open-stomp-effects", "README.md", join(to, "effects.md"), fx);
+  repoPage(EFFECTS, "open-stomp-effects", "CONTRIBUTING.md", join(to, "effects-contributing.md"), fx);
+  // without the effects checkout, the overview's links to its pages go to the repository instead
+  let index = readFileSync(join(SITE, "contribute.md"), "utf8");
+  if (!fxReadme) index = index.replaceAll("](/contribute/effects)", `](${GH}/open-stomp-effects#readme)`);
+  if (!hasEffects) index = index.replaceAll("](/firmware/effects-library)", `](${GH}/open-stomp-effects/tree/main/effects)`);
+  writeFileSync(join(to, "index.md"), local(index));
 }
 
 const syncs: Record<string, () => void> = {
@@ -113,6 +231,7 @@ const syncs: Record<string, () => void> = {
     // the home page's screen pictures, as public files (a hero image isn't bundled)
     rmSync(join(SITE, "public", "screens"), { recursive: true, force: true });
     if (existsSync(join(SITE, "firmware", "images"))) cpSync(join(SITE, "firmware", "images"), join(SITE, "public", "screens"), { recursive: true });
+    effectsLibrary();
   },
   [join(MANAGER, "docs")]: () => {
     copyDocs(join(MANAGER, "docs"), join(SITE, "manager"));
@@ -135,6 +254,8 @@ const syncs: Record<string, () => void> = {
   },
   // (a live preview follows the firmware's docs/; a change to a CONTRIBUTING.md or contribute.md needs a restart)
   [join(FIRMWARE, "docs")]: contribute,
+  // each effect's README.md and effect.h (a change to effects-library.md here needs a restart)
+  [join(EFFECTS, "effects")]: effectsLibrary,
 };
 // The stable docs come from the releases, and a release's page can link to one that only the beta docs have yet (the
 // Manager's guide to a firmware page that's in the firmware's beta). Such a link goes to that page in the beta docs:
@@ -238,6 +359,7 @@ const firmware: DefaultTheme.SidebarItem[] = [
       { text: "Settings", link: "/firmware/settings" },
       { text: "DSP load and overloads", link: "/firmware/dsp-load" },
       ...(existsSync(join(FIRMWARE, "docs", "guide", "effect-modules.md")) ? [{ text: "Effect modules", link: "/firmware/effect-modules" }] : []),
+      ...(hasEffects ? [{ text: "Effects library", link: "/firmware/effects-library" }] : []),
       ...(existsSync(join(FIRMWARE, "docs", "guide", "faq.md")) ? [{ text: "FAQ and troubleshooting", link: "/firmware/faq" }] : []),
       ...(existsSync(join(FIRMWARE, "firmware", "sdk", "README.md")) ? [{ text: "Writing effects (SDK)", link: "/firmware/sdk" }] : []),
       ...(fwChangelog ? [{ text: "Changelog", link: "/firmware/changelog" }] : []),
@@ -309,8 +431,15 @@ const contributeBar: DefaultTheme.SidebarItem[] = [
     items: [
       ...(hasFw("CONTRIBUTING.md") ? [{ text: "Contributing", link: "/contribute/firmware" }] : []),
       ...(hasFw("docs/dev/architecture.md") ? [{ text: "Architecture", link: "/contribute/firmware-architecture" }] : []),
-      ...(hasFw("firmware/sdk/README.md") ? [{ text: "Writing effects (SDK)", link: "/firmware/sdk" }] : []),
       { text: "Versions and releases", link: "/contribute/firmware-versions" },
+    ],
+  },
+  {
+    text: "Effects",
+    items: [
+      ...(existsSync(join(EFFECTS, "README.md")) ? [{ text: "The effects repository", link: "/contribute/effects" }] : []),
+      ...(hasEffectsContributing ? [{ text: "Contributing", link: "/contribute/effects-contributing" }] : []),
+      ...(hasFw("firmware/sdk/README.md") ? [{ text: "Writing effects (SDK)", link: "/firmware/sdk" }] : []),
     ],
   },
   {
@@ -330,7 +459,7 @@ const contributeBar: DefaultTheme.SidebarItem[] = [
     ],
   },
   { text: "Website", items: [{ text: "Building the site", link: "/contribute/site" }] },
-];
+].filter((group) => !group.items || group.items.length);
 
 const library: DefaultTheme.SidebarItem[] = [
   {
@@ -403,8 +532,10 @@ export default defineConfig<DefaultTheme.Config & { appVersion: string; fwVersio
   outDir: process.env.SITE_OUT || undefined,
   cleanUrls: true,
   lastUpdated: true,
-  // (CI checks the three repositories out into sources/; contribute.md is copied to contribute/index.md)
-  srcExclude: ["README.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md", "contribute.md", "node_modules/**", "sources/**"],
+  // (CI checks the other repositories out into sources/; contribute.md is copied to contribute/index.md, and
+  // effects-library.md is the template of firmware/effects-library.md; CONTRIBUTING, CODE_OF_CONDUCT and SECURITY
+  // are for GitHub)
+  srcExclude: ["README.md", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md", "contribute.md", "effects-library.md", "node_modules/**", "sources/**"],
   // the firmware guide's pictures of the screen are styled by this class (custom.css)
   transformPageData(page) {
     if (page.relativePath.startsWith("firmware/")) page.frontmatter.pageClass = "firmware-guide";
@@ -480,7 +611,10 @@ export default defineConfig<DefaultTheme.Config & { appVersion: string; fwVersio
       // runs in the browser too, so no outside variables
       pattern: ({ filePath }) => {
         const gh = "https://github.com/JackMechem";
+        if (filePath === "firmware/effects-library.md") return `${gh}/open-stomp-site/edit/main/effects-library.md`;
         if (filePath === "firmware/index.md") return `${gh}/open-stomp-firmware/edit/main/docs/guide/README.md`;
+        if (filePath === "firmware/sdk.md") return `${gh}/open-stomp-firmware/edit/main/firmware/sdk/README.md`;
+        if (filePath === "firmware/changelog.md") return `${gh}/open-stomp-firmware/edit/main/CHANGELOG.md`;
         if (filePath.startsWith("firmware/")) return `${gh}/open-stomp-firmware/edit/main/docs/guide/${filePath.slice(9)}`;
         if (filePath === "manager/changelog.md") return `${gh}/open-stomp-manager/edit/main/CHANGELOG.md`;
         if (filePath.startsWith("manager/")) return `${gh}/open-stomp-manager/edit/main/docs/${filePath.slice(8)}`;
@@ -493,6 +627,8 @@ export default defineConfig<DefaultTheme.Config & { appVersion: string; fwVersio
           "contribute/firmware-versions.md": "open-stomp-firmware/edit/main/docs/VERSIONING.md",
           "contribute/manager.md": "open-stomp-manager/edit/main/CONTRIBUTING.md",
           "contribute/library.md": "open-stomp-lib/edit/main/CONTRIBUTING.md",
+          "contribute/effects.md": "open-stomp-effects/edit/main/README.md",
+          "contribute/effects-contributing.md": "open-stomp-effects/edit/main/CONTRIBUTING.md",
           "contribute/site.md": "open-stomp-site/edit/main/README.md",
         };
         if (contribute[filePath]) return `${gh}/${contribute[filePath]}`;
