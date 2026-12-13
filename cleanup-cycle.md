@@ -74,6 +74,22 @@ modules that should be merged or split, conventions that drifted apart.
   `IDENTICAL`. Mind the order of floating-point operations: `a * b / c` and `a * (b / c)` round differently.
 - **Firmware: size check.** Build and compare `v7-ui.bin` and `v7-ui-res.bin` with the baseline. A fix may cost a few
   bytes; the cycle as a whole must end at or below the baseline.
+- **Firmware: a pure move must be byte-identical.** When code only moves (a section into its own header, a step of a
+  long function into a named function that the compiler inlines) or changes its spelling (a struct filled by field
+  name instead of by position), the image should not change at all. `cmp` the new `v7-ui.bin` and `v7-ui-res.bin`
+  with the previous build; if they differ, find out why before you go on.
+- **Firmware UI: pixel-identical.** `python3 -I ../tools/guide_screens.py --check` (from `firmware/`, inside
+  `nix develop`, after building `build/v7-ui.bin`) runs the firmware in the emulator and compares every guide picture.
+  A UI refactor must leave all of them up to date.
+- **A failed build must stop you.** A script that builds and then prints sizes or runs tests has to delete the old
+  binaries first and stop when the build fails. Otherwise it reports the last good build's sizes and test results as
+  if they were yours. This happened once in the first cycle and was caught only because the size didn't move.
+- **Counts come from the arrays.** A number written by hand next to a table (how many rows a page has, how many types
+  a block has) drifts when the table changes. Count it with `sizeof`, or add a `_Static_assert` that fails the build
+  when they disagree.
+- **Also build the other targets.** `ui/ui.c` and the app's headers are also built by `harness/ui_preview` and the
+  browser demo (`sim/build.sh`, needs `nix shell nixpkgs#emscripten`). A change that breaks only those still breaks
+  the docs site.
 - **Docs as you go, not at the end.** When you have understood a part well enough to change it, write down what it
   does and why it was built that way: the firmware's [features](/contribute/firmware-features) page, the Manager's
   [architecture](/manager/architecture). Do this in the same pull request as the change.
