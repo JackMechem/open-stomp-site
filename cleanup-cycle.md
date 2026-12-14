@@ -68,8 +68,38 @@ modules that should be merged or split, conventions that drifted apart.
   closed by the maintainer once the fix has been tested on a pedal, not by the pull request.
 - **Tests stay green.** A fix comes with a test that fails without it. A refactor keeps every existing test passing
   without changing what the test expects.
+- **Firmware DSP: prove it bit-exact.** Most DSP tests check properties (bounded, silent when off ...), not the exact
+  samples, so they can miss a refactor that changes the sound slightly. For any change under `firmware/dsp/` that is
+  meant to change nothing, run `nix develop -c ../tests/dsp_exact.sh main` from `firmware/`: it must print
+  `IDENTICAL`. Mind the order of floating-point operations: `a * b / c` and `a * (b / c)` round differently.
 - **Firmware: size check.** Build and compare `v7-ui.bin` and `v7-ui-res.bin` with the baseline. A fix may cost a few
   bytes; the cycle as a whole must end at or below the baseline.
+- **Firmware: a pure move must be byte-identical.** When code only moves (a section into its own header, a step of a
+  long function into a named function that the compiler inlines) or changes its spelling (a struct filled by field
+  name instead of by position), the image should not change at all. `cmp` the new `v7-ui.bin` and `v7-ui-res.bin`
+  with the previous build; if they differ, find out why before you go on.
+- **Firmware UI: pixel-identical.** `python3 -I ../tools/guide_screens.py --check` (from `firmware/`, inside
+  `nix develop`, after building `build/v7-ui.bin`) runs the firmware in the emulator and compares every guide picture.
+  A UI refactor must leave all of them up to date.
+- **A failed build must stop you.** A script that builds and then prints sizes or runs tests has to delete the old
+  binaries first and stop when the build fails. Otherwise it reports the last good build's sizes and test results as
+  if they were yours. This happened once in the first cycle and was caught only because the size didn't move.
+- **Counts come from the arrays.** A number written by hand next to a table (how many rows a page has, how many types
+  a block has) drifts when the table changes. Count it with `sizeof`, or add a `_Static_assert` that fails the build
+  when they disagree.
+- **Also build the other targets.** `ui/ui.c` and the app's headers are also built by `harness/ui_preview` and the
+  browser demo (`sim/build.sh`, needs `nix shell nixpkgs#emscripten`). A change that breaks only those still breaks
+  the docs site.
+- **Manager: the checks.** `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` and
+  `pnpm build` in `app/` (type check and bundle). For a change to the interface, also try it in the running app
+  against the emulated pedal: the firmware's `tools/pedal_pty.py` runs the firmware behind a serial port, and the
+  Manager's `tools/dev/webdriver.py` drives the app (click, scroll, read values) on an off-screen display.
+- **Library: the checks.** Clippy and the tests in all three feature sets (default, `--features ble`,
+  `--no-default-features`), `cargo doc --no-deps`, and `cargo clippy -p open-stomp-python` for the Python bindings.
+- **A check must not write into the source tree.** Type-check the Manager with `pnpm typecheck` or `pnpm build`
+  (`tsc --noEmit`), never `tsc -b`: that writes a `.js` file beside every source file, Vite then loads those instead
+  of the sources, and the app runs stale code. Before a commit, `git status --ignored` shows anything a tool left
+  behind; stage files by name, not with `git add -A`.
 - **Docs as you go, not at the end.** When you have understood a part well enough to change it, write down what it
   does and why it was built that way: the firmware's [features](/contribute/firmware-features) page, the Manager's
   [architecture](/manager/architecture). Do this in the same pull request as the change.
@@ -87,4 +117,4 @@ modules that should be merged or split, conventions that drifted apart.
 
 | Date | What it changed |
 |---|---|
-| 2026-12-13 | The first cycle. See the firmware, Manager and library changelogs under **Unreleased**. |
+| 2026-12-13 | The first cycle. Firmware: about 2.7 KB less code, `main.c` split into feature headers, every DSP change bit-identical and every screen pixel-identical (firmware PR #44; left for next time: #47, the settings section of `main.c`). Manager: the Open Stomp worker split into parts, shared helpers for repeated code, the knobs' shared behaviour in `controls.ts` (Manager PR #60). Library: three repeated checks written once (library PR #19). Details in each changelog under **Unreleased**. |
