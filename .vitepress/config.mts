@@ -609,7 +609,10 @@ export default defineConfig<DefaultTheme.Config & { appVersion: string; fwVersio
       },
     ],
     sidebar: { "/firmware/": firmware, "/manager/": manager, "/library/": library, "/protocol/": protocol, "/contribute/": contributeBar },
-    socialLinks: [{ icon: "github", link: GH }],
+    socialLinks: [
+      { icon: "github", link: GH },
+      { icon: "githubsponsors", link: "https://github.com/sponsors/JackMechem", ariaLabel: "Sponsor" },
+    ],
     search: { provider: "local" },
     outline: { level: [2, 3] },
     editLink: {

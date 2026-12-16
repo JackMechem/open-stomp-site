@@ -39,3 +39,8 @@ makes the releases: [firmware versions and releases](/contribute/firmware-versio
 This website has two sets of docs. The stable docs, at the root, come from the newest stable releases of the firmware
 and the Manager. The [beta docs](https://open-stomp.dev/beta/) come from their main branches, so a merged change
 shows there first.
+
+## Support the project
+
+Open Stomp is free and stays free. If it's useful to you and you'd like to support the time that goes into it, you
+can [sponsor it on GitHub](https://github.com/sponsors/JackMechem). Bug reports and testing help just as much.
