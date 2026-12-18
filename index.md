@@ -26,7 +26,7 @@ hero:
 features:
   - icon: 🎛️
     title: Open Stomp firmware
-    details: A NAM amp and IR cab, 10 drives, 9 modulations, 5 delays, 5 reverbs and a wah, in a free chain of up to 12 blocks, and more effects to install from the effects library. Four scenes per preset, a looper, a tuner, a drum machine, MIDI and USB audio.
+    details: NAM amps and IR cabs (two of each in a free chain), 10 drives, 9 modulations, 5 delays, 5 reverbs and a wah, in a free chain of up to 12 blocks, and more effects to install from the effects library. Four scenes per preset, a looper, a tuner, a drum machine, MIDI and USB audio.
     link: /firmware/
     linkText: User guide
   - icon: 💻
@@ -36,7 +36,7 @@ features:
     linkText: Manager guide
   - icon: 🔊
     title: NAM and IR imports
-    details: "On SORAN's firmware: any .nam model and any cab IR, converted by fitting the pedal's filters to the original instead of copying the official app's shortcut."
+    details: "On SORAN's firmware: any WaveNet .nam model (the usual kind) and any cab IR, converted by fitting the pedal's filters to the original instead of copying the official app's shortcut."
     link: /nam/
     linkText: See the results
   - icon: 🦀
@@ -54,7 +54,8 @@ const fw = data.firmware;
 ## Build your own chain
 
 With Open Stomp a preset doesn't have to be the usual row of eight blocks. Give it a **free chain**: start from nothing and add up to 12 blocks, in any order. Put two drives into the amp, an EQ after the cab,
-a delay before the reverb and another after it, or just an amp and a cab. Add, move and remove blocks from the
+a delay before the reverb and another after it, or just an amp and a cab. Or split it into two rows that play side
+by side, two amps included. Add, move and remove blocks from the
 pedal itself, with the knob, as you play.
 
 <div class="screens">
@@ -68,6 +69,7 @@ pedal itself, with the knob, as you play.
 Every page of the pedal, redrawn: the chain at a glance, a page per block, and big, clear tools.
 
 <div class="screens">
+  <a href="./firmware/home#the-performance-home"><img src="/screens/home-performance.png" alt="The Performance Home"><span>The preset big enough to read from the floor</span></a>
   <a href="./firmware/home"><img src="/screens/home-free-6.png" alt="A free chain of six blocks"><span>The chain at a glance: fewer blocks, bigger tiles</span></a>
   <a href="./firmware/blocks"><img src="/screens/eq-parametric.png" alt="The parametric EQ"><span>A page per block, with the EQ's curve</span></a>
   <a href="./firmware/presets-and-scenes"><img src="/screens/home-scene-3.png" alt="Scene 3 on Home"><span>Four scenes per preset, no gap</span></a>
@@ -77,7 +79,7 @@ Every page of the pedal, redrawn: the chain at a glance, a page per block, and b
 </div>
 
 These are drawn by the firmware's own screen code, so they are what your pedal shows. Eight themes:
-[see them all](/firmware/settings#display).
+[see them all](/firmware/settings#appearance).
 
 ## Get started
 
@@ -105,7 +107,7 @@ presets, every knob, the signal chain, NAM and IR imports and backups. [Get the 
 pedal, and play. See [what it does](/manager/).
 :::
 
-The newest firmware is **Open Stomp {{ fw.version }}**. The way back to SORAN's firmware is always open: see
+The newest stable firmware is **Open Stomp {{ fw.version }}**. The way back to SORAN's firmware is always open: see
 [Going back to stock](/firmware/install#going-back-to-stock).
 
 ## Supported pedals
@@ -125,6 +127,16 @@ The newest firmware is **Open Stomp {{ fw.version }}**. The way back to SORAN's 
     <span class="badge ok">Firmware and Manager</span>
     <b>Tiny Stomp</b>
     <span class="brand">SORAN · its buttons on the screen</span>
+  </div>
+  <div class="pedal">
+    <span class="badge ok">Firmware and Manager</span>
+    <b>ME-100</b>
+    <span class="brand">LEKATO · reported working by a user</span>
+  </div>
+  <div class="pedal">
+    <span class="badge ok">Firmware</span>
+    <b>Pipe Tones</b>
+    <span class="brand">Strich · reported working by a user</span>
   </div>
   <div class="pedal">
     <span class="badge maybe">Manager · firmware untested</span>

@@ -117,4 +117,4 @@ modules that should be merged or split, conventions that drifted apart.
 
 | Date | What it changed |
 |---|---|
-| 2026-12-13 | The first cycle. Firmware: about 2.7 KB less code, `main.c` split into feature headers, every DSP change bit-identical and every screen pixel-identical (firmware PR #44; left for next time: #47, the settings section of `main.c`). Manager: the Open Stomp worker split into parts, shared helpers for repeated code, the knobs' shared behaviour in `controls.ts` (Manager PR #60). Library: three repeated checks written once (library PR #19). Details in each changelog under **Unreleased**. |
+| 2026-12-13 | The first cycle. Firmware: about 2.5 KB less code, `main.c` split into feature headers, every DSP change bit-identical and every screen pixel-identical (firmware PR #44; left for next time: #47, the settings section of `main.c`). Manager: the Open Stomp worker split into parts, shared helpers for repeated code, the knobs' shared behaviour in `controls.ts` (Manager PR #60). Library: three repeated checks written once (library PR #19). Details in each changelog (firmware 1.2.0, Manager 0.13.0, library 0.8.0). |
