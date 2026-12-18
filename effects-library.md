@@ -11,22 +11,23 @@ in scenes and in a Free chain.
 
 ## Installing an effect
 
-You need the Open Stomp firmware 1.1.0 or newer, Open Stomp Manager 0.12.1 or newer, and the USB cable (installing
+You need the Open Stomp firmware 1.1.0 or newer, Open Stomp Manager 0.12.1 or newer (these steps are for 0.13.0), and the USB cable (installing
 doesn't work over Bluetooth).
 
 1. Connect the pedal and open the Manager's **Modules** page.
-2. **Available** lists the library's effects that your pedal doesn't have yet, with what each does, its block,
+2. The **Library** tab lists the library's effects that your pedal doesn't have yet, with what each does, its block,
    version, author, mono or stereo, its size and how much of the processor it takes.
 3. Press **Install** next to the one you want. The Manager downloads it and checks it, then shows what it is (name,
    block, knobs and so on). Press **Install** to put it on the pedal.
 
 Then pick it in its block's **Type** list. When the library has a newer version of an effect on your pedal, it's
-listed with **Update**. **Delete** on the Modules page takes an effect off the pedal again; presets that use it play
+listed with **Update to** and its version. **Delete from Pedal** takes an effect off the pedal again; presets that use it play
 that block dry until you install it again.
 
-Which effects **Available** lists depends on the Manager's
-[update channel](/manager/updates#update-channel-stable-or-beta) (Settings > About > Updates):
+Which effects the **Library** tab lists depends on its **Library channel**:
 
+- **Follow the Manager** (the default): the Manager's own
+  [update channel](/manager/updates#update-channel-stable-or-beta), Stable or Beta.
 - **Stable**: the library's newest release.
 - **Beta**: also every effect added since, as soon as it's merged.
 
@@ -43,5 +44,5 @@ More about the Modules page: [Effect modules](/manager/open-stomp#effect-modules
 
 An effect is a single C++ file, written with the firmware's [effect SDK](/firmware/sdk). To add yours to the library,
 open a pull request in the [effects repository](/contribute/effects): its page says how, and what it's
-checked for. A new effect needs no firmware or Manager release: once it's merged, it's in the Manager's **Available**
-list on the Beta channel, and on Stable from the library's next release.
+checked for. A new effect needs no firmware or Manager release: once it's merged, it's on the Manager's **Library** tab
+on the Beta channel, and on Stable from the library's next release.

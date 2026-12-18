@@ -6,13 +6,16 @@ Which pedals work with the Open Stomp firmware, Open Stomp Manager and the open-
 
 | Pedal | Result | Tested by |
 |---|---|---|
-| **SORAN Dual Stomp Lite** | Everything works | Maintainer |
-| **SORAN Dual Stomp** | Everything works, the expression pedal included (volume, wah, or mapped to any control) | Maintainer |
-| **SORAN Tiny Stomp** | Everything works; its missing buttons are on the screen ([Tiny Stomp: knob only](/firmware/controls#tiny-stomp-knob-only)) | Maintainer |
+| **SORAN Dual Stomp Lite** | Everything works | Maintainer and users |
+| **SORAN Dual Stomp** | Everything works, the expression pedal included (volume, wah, or mapped to any control) | Maintainer and users |
+| **SORAN Tiny Stomp** | Everything works; its missing buttons are on the screen ([Tiny Stomp: knob only](/firmware/controls#tiny-stomp-knob-only)) | Maintainer and users |
+| **LEKATO ME-100** | Everything works: editing, saving presets, NAM and IR imports, Bluetooth (Open Stomp 1.1.1, Manager 0.13.0, Windows 11) | A user ([report](https://github.com/JackMechem/open-stomp-lib/issues/20)) |
+| **Strich Pipe Tones** | Works. Reported the clean input sounding brighter than on stock, fixed in 1.2.1-beta.1 ([#90](https://github.com/JackMechem/open-stomp-firmware/issues/90)) | A user, on Reddit |
 | **Strich Master Tone** | Untested. It is a rebranded Dual Stomp Lite, so it should work: please report it if you try | |
 
-One update file fits all of them. Each pedal was tested on one unit, starting from SORAN's firmware V1.1.1: other
-units and hardware revisions are untested. The install checks the file against a backup of your own pedal first,
+One update file fits all of them. The maintainer tests every release on one unit of each SORAN pedal, starting from
+SORAN's firmware V1.1.1; users run it on their own units and the rebrands above. A rebrand of these pedals with a
+different layout or hardware revision may not be recognised. The install checks the file against a backup of your own pedal first,
 and refuses it if the pedal's layout isn't one it knows. See [Install](/firmware/install).
 
 Open Stomp Manager **0.11** and newer edit the pedal on Open Stomp, over USB or Bluetooth. The library speaks only

@@ -36,7 +36,7 @@ pedal.
   <a :href="fw.url"><b>{{ fw.file }}</b><span>Every model: Dual Stomp Lite, Dual Stomp, Tiny Stomp</span></a>
 </div>
 
-- **You don't need to download it by hand:** Open Stomp Manager{{ needs }} downloads the newest release when you open **Install**, and installs it after backing up your pedal
+- **You don't need to download it by hand:** Open Stomp Manager{{ needs }} downloads the newest release when you open **App Settings > Firmware**, and installs it after backing up your pedal
   and checking the file. Read [Install](/firmware/install) first, risks included.
 - <span v-if="fw.build">Build {{ fw.build }}, built</span><span v-else>Built</span> from its tagged commit by GitHub
   Actions. <span v-if="fw.sha256">SHA-256: <code class="sha">{{ fw.sha256 }}</code></span>
