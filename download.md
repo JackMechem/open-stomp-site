@@ -27,6 +27,7 @@ pedal.
 </div>
 
 - **Nix:** `nix run github:JackMechem/open-stomp-manager/stable`
+- Stuck, or something not working? Ask on the [Open Stomp Discord](https://discord.gg/PRADes59ZH).
 - First-run steps for each system: [Install](/manager/install). All files and older versions: the
   <a :href="m.page">release page</a>.
 

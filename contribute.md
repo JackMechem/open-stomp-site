@@ -2,7 +2,8 @@
 
 Open Stomp is free software, and help is welcome: bug reports, testing on your pedal, fixes to the docs, effects and
 code. This section is for anyone who wants to change a part of the project. To play the pedal or use the app, see
-the [firmware's guide](/firmware/) and the [Manager's guide](/manager/) instead.
+the [firmware's guide](/firmware/) and the [Manager's guide](/manager/) instead. To talk things over first, join the
+[Open Stomp Discord](https://discord.gg/PRADes59ZH).
 
 ## Where to start
 

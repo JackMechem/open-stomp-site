@@ -1,7 +1,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, watch, writeFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { defineConfig, type DefaultTheme } from "vitepress";
-import { CHANNEL, EFFECTS, FIRMWARE, GH, LIB, MANAGER, SITE } from "./sources";
+import { CHANNEL, DISCORD, EFFECTS, FIRMWARE, GH, LIB, MANAGER, SITE } from "./sources";
 
 // The site's own pages are the home page, Download and Compatibility. The rest live next to the code they describe and
 // are copied in when the site builds (git-ignored here):
@@ -612,6 +612,7 @@ export default defineConfig<DefaultTheme.Config & { appVersion: string; fwVersio
     socialLinks: [
       { icon: "github", link: GH },
       { icon: "githubsponsors", link: "https://github.com/sponsors/JackMechem", ariaLabel: "Sponsor" },
+      { icon: "discord", link: DISCORD, ariaLabel: "Discord" },
     ],
     search: { provider: "local" },
     outline: { level: [2, 3] },
