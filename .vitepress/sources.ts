@@ -10,6 +10,8 @@ export const LIB = resolve(process.env.OPEN_STOMP_LIB ?? near("open-stomp-lib"))
 // the effects library: its main branch in both sets of docs (it isn't tied to firmware releases)
 export const EFFECTS = resolve(process.env.OPEN_STOMP_EFFECTS ?? near("open-stomp-effects"));
 export const GH = "https://github.com/JackMechem";
+// the community server (an invite that doesn't expire)
+export const DISCORD = "https://discord.gg/PRADes59ZH";
 
 // Which docs this build is (the site is built twice, .github/workflows/pages.yml): "stable", from the newest stable
 // releases, at the site's root, or "beta", from the main branches (the newest betas and what's coming), under /beta/.

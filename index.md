@@ -107,6 +107,8 @@ presets, every knob, the signal chain, NAM and IR imports and backups. [Get the 
 pedal, and play. See [what it does](/manager/).
 :::
 
+Questions, or want to share a tone? Join the [Open Stomp Discord](https://discord.gg/PRADes59ZH).
+
 The newest stable firmware is **Open Stomp {{ fw.version }}**. The way back to SORAN's firmware is always open: see
 [Going back to stock](/firmware/install#going-back-to-stock).
 

@@ -642,3 +642,48 @@ html:not(.dark) .dark-only {
 .vp-doc details.more > :not(summary) { margin-left: 16px; margin-right: 16px; }
 .vp-doc details.more > :last-child { margin-bottom: 16px; }
 .vp-doc details.more table { background: var(--vp-c-bg); }
+
+/* The top bar: ten menu items need more room than VitePress's own breakpoints give them (they ran off the right edge
+   up to about 1600 px on pages with a sidebar). So: tighter items and a search icon on every width; the menu items in
+   the bar from 1280 px, with the appearance switch and the icons in the "..." menu until 1440 px; below 1280 px the
+   hamburger menu (the full-screen menu VitePress uses on phones). The selectors are long to win over the theme's
+   scoped styles. */
+@media (min-width: 768px) {
+  .VPNav .VPNavBar .VPNavBarMenu .VPNavBarMenuLink,
+  .VPNav .VPNavBar .VPNavBarMenu .VPFlyout .button {
+    padding: 0 8px;
+  }
+  .VPNav .VPNavBar .VPNavBarSearch {
+    padding-left: 16px;
+  }
+  .VPNav .VPNavBar .VPNavBarSearch .DocSearch-Button {
+    justify-content: center;
+    padding: 0;
+    width: 40px;
+  }
+  .VPNav .VPNavBar .VPNavBarSearch .DocSearch-Button-Placeholder,
+  .VPNav .VPNavBar .VPNavBarSearch .DocSearch-Button-Keys {
+    display: none;
+  }
+}
+@media (min-width: 768px) and (max-width: 1279px) {
+  .VPNav .VPNavBar .VPNavBarMenu,
+  .VPNav .VPNavBar .VPNavBarExtra {
+    display: none;
+  }
+  .VPNav .VPNavBar .VPNavBarHamburger {
+    display: flex;
+  }
+  .VPNav .VPNavScreen {
+    display: block;
+  }
+}
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .VPNav .VPNavBar .VPNavBarExtra {
+    display: block;
+  }
+  .VPNav .VPNavBar .VPNavBarAppearance,
+  .VPNav .VPNavBar .VPNavBarSocialLinks {
+    display: none;
+  }
+}
