@@ -22,6 +22,9 @@ hero:
     - theme: alt
       text: Download
       link: /download
+    - theme: alt
+      text: Join the Discord
+      link: https://discord.gg/PRADes59ZH
 
 features:
   - icon: 🎛️
