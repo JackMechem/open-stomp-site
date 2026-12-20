@@ -687,3 +687,15 @@ html:not(.dark) .dark-only {
     display: none;
   }
 }
+
+/* the landing page's Discord button: in Discord's colour, so it stands out from the grey ones */
+.VPHero .actions a.VPButton[href*="discord.gg"] {
+  border-color: #5865f2;
+  background-color: #5865f2;
+  color: #fff;
+}
+.VPHero .actions a.VPButton[href*="discord.gg"]:hover {
+  border-color: #4752c4;
+  background-color: #4752c4;
+  color: #fff;
+}
