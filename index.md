@@ -136,14 +136,19 @@ The newest stable firmware is **Open Stomp {{ fw.version }}**. The way back to S
     <span class="brand">LEKATO · reported working by a user</span>
   </div>
   <div class="pedal">
-    <span class="badge ok">Firmware</span>
-    <b>Pipe Tones</b>
-    <span class="brand">Strich · reported working by a user</span>
+    <span class="badge ok">Firmware and Manager</span>
+    <b>ME-05</b>
+    <span class="brand">LEKATO · reported working by a user</span>
   </div>
   <div class="pedal">
-    <span class="badge maybe">Manager · firmware untested</span>
+    <span class="badge ok">Firmware and Manager</span>
+    <b>Pipe Tones</b>
+    <span class="brand">Strich · tested by users</span>
+  </div>
+  <div class="pedal">
+    <span class="badge ok">Firmware and Manager</span>
     <b>Master Tone</b>
-    <span class="brand">Strich · a rebranded Dual Stomp Lite</span>
+    <span class="brand">Strich · tested by users</span>
   </div>
 </div>
 

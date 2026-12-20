@@ -10,8 +10,9 @@ Which pedals work with the Open Stomp firmware, Open Stomp Manager and the open-
 | **SORAN Dual Stomp** | Everything works, the expression pedal included (volume, wah, or mapped to any control) | Maintainer and users |
 | **SORAN Tiny Stomp** | Everything works; its missing buttons are on the screen ([Tiny Stomp: knob only](/firmware/controls#tiny-stomp-knob-only)) | Maintainer and users |
 | **LEKATO ME-100** | Everything works: editing, saving presets, NAM and IR imports, Bluetooth (Open Stomp 1.1.1, Manager 0.13.0, Windows 11) | A user ([report](https://github.com/JackMechem/open-stomp-lib/issues/20)) |
-| **Strich Pipe Tones** | Works. Reported the clean input sounding brighter than on stock, fixed in 1.2.1-beta.1 ([#90](https://github.com/JackMechem/open-stomp-firmware/issues/90)) | A user, on Reddit |
-| **Strich Master Tone** | Untested. It is a rebranded Dual Stomp Lite, so it should work: please report it if you try | |
+| **LEKATO ME-05** | Works | A user |
+| **Strich Pipe Tones** | Everything works. The clean input sounding brighter than on stock was fixed in 1.2.1-beta.1 ([#90](https://github.com/JackMechem/open-stomp-firmware/issues/90)) | Several users, on several platforms |
+| **Strich Master Tone** | Everything works | Several users, on several platforms |
 
 One update file fits all of them. The maintainer tests every release on one unit of each SORAN pedal, starting from
 SORAN's firmware V1.1.1; users run it on their own units and the rebrands above. A rebrand of these pedals with a
@@ -28,7 +29,7 @@ SORAN's protocol, so it is for pedals on SORAN's firmware.
 | **SORAN Dual Stomp Lite** | V1.1.1 | USB and Bluetooth (Linux, macOS) | Everything works | Maintainer |
 | **SORAN Dual Stomp** | V1.1.1 | USB (Linux) | Everything works; the expression pedal isn't visible over USB (see below) | Maintainer |
 | **SORAN Tiny Stomp** | V1.1.1 | USB (Linux) | Everything works, NAM and IR imports included | Maintainer |
-| **Strich Master Tone** | V1.1.0 | USB and Bluetooth (Ubuntu, `.deb` package) | Works, NAM and IR imports included | [Matt Garman](https://github.com/matt-garman) |
+| **Strich Master Tone** | V1.1.0 | USB and Bluetooth (Ubuntu, `.deb` package) | Works, NAM and IR imports included | [Matt Garman](https://github.com/matt-garman) and other users |
 
 - **Same pedal underneath:** the Dual Stomp, the Tiny Stomp and the Strich Master Tone (a rebranded Dual Stomp Lite) all
   identify themselves like the Lite over USB (`SORAN JME STOMPBOX`, ID `3962:2000`), and presets, NAM and IR slots
