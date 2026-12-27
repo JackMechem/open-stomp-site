@@ -146,6 +146,17 @@ jobs:
         run: |
           cargo doc --no-deps -p open-stomp --manifest-path sources/open-stomp-lib/Cargo.toml
           cp -r sources/open-stomp-lib/target/doc .vitepress/dist/api
+      - name: Build the web Manager
+        # open-stomp-manager's web/, from main: /app/
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          rustup target add wasm32-wasip1-threads
+          (cd sources/open-stomp-manager/app && pnpm install --frozen-lockfile)
+          cd sources/open-stomp-manager/web
+          node firmware.mjs
+          npm run build
+          cp -r dist "$GITHUB_WORKSPACE/.vitepress/dist/app"
       - name: Record which sources this is
         run: echo "${{ needs.check.outputs.ref }}" > .vitepress/dist/sources.ref
       - uses: actions/upload-pages-artifact@v4

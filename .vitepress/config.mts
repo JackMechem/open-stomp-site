@@ -16,9 +16,9 @@ import { CHANNEL, DISCORD, EFFECTS, FIRMWARE, GH, LIB, MANAGER, SITE } from "./s
 //                               CONTRIBUTING.md), and this repository's README.md
 // Where the checkouts are: sources.ts.
 
-// Links to the live site become links inside it, so they work on a preview too (/api is the rustdoc, not a page, and
-// /beta/ the other set of docs).
-const local = (md: string) => md.replace(/https:\/\/open-stomp\.dev\/(?!api\/|beta\/)/g, "/");
+// Links to the live site become links inside it, so they work on a preview too (/api is the rustdoc and /app the web
+// Manager, not pages, and /beta/ the other set of docs).
+const local = (md: string) => md.replace(/https:\/\/open-stomp\.dev\/(?!api\/|app\/|beta\/)/g, "/");
 
 function copyDocs(from: string, to: string, rename: Record<string, string> = {}) {
   rmSync(to, { recursive: true, force: true });
@@ -382,6 +382,7 @@ const manager: DefaultTheme.SidebarItem[] = [
       { text: "Overview", link: "/manager/" },
       { text: "Install", link: "/manager/install" },
       { text: "Connect your pedal", link: "/manager/connect" },
+      ...mgrPages([["web", "In the browser"]]),
     ],
   },
   {
@@ -575,6 +576,7 @@ export default defineConfig<DefaultTheme.Config & { appVersion: string; fwVersio
           { text: "Library", link: "/library/changelog" },
         ],
       },
+      { text: "Web Manager", link: "https://open-stomp.dev/app/", target: "_self" },
       { text: "Download", link: "/download" },
       { text: "Contribute", link: "/contribute/", activeMatch: "^/contribute/" },
       {

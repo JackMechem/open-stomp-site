@@ -44,3 +44,14 @@ jobs:
           src=$GITHUB_WORKSPACE/sources
           OPEN_STOMP_FIRMWARE=$src/open-stomp-firmware OPEN_STOMP_MANAGER=$src/open-stomp-manager \
             OPEN_STOMP_LIB=$src/open-stomp-lib OPEN_STOMP_EFFECTS=$src/open-stomp-effects pnpm build
+      - name: Build the web Manager
+        # open-stomp-manager's web/, from main: /app/
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          rustup target add wasm32-wasip1-threads
+          (cd sources/open-stomp-manager/app && pnpm install --frozen-lockfile)
+          cd sources/open-stomp-manager/web
+          node firmware.mjs
+          npm run build
+          cp -r dist "$GITHUB_WORKSPACE/.vitepress/dist/app"

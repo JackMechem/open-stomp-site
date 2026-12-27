@@ -13,6 +13,7 @@ site builds:
 | `/manager/` | [open-stomp-manager](https://github.com/JackMechem/open-stomp-manager)'s `docs` and `CHANGELOG.md` |
 | `/library/`, `/protocol/`, `/nam/` | [open-stomp-lib](https://github.com/JackMechem/open-stomp-lib)'s `docs` and `CHANGELOG.md` |
 | `/api/` | the library's rustdoc |
+| `/app/` | the Manager in the browser: open-stomp-manager's `web/`, from its main branch |
 | `/contribute/` | `contribute.md` here (its index) and `cleanup-cycle.md`; each repository's `CONTRIBUTING.md`, the firmware's `docs/dev/` and `docs/VERSIONING.md`, open-stomp-effects' `README.md`, and this README |
 
 To change a page in those sections, change it in its repository: the "Edit this page" link on each page goes there.
