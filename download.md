@@ -26,6 +26,7 @@ pedal.
   <a :href="m.files.exe"><b>Windows</b><span>Installer · .exe</span></a>
 </div>
 
+- **In your browser:** <a href="https://open-stomp.dev/app/" target="_self">open the web Manager</a> in Chrome, Edge or a recent Firefox, or in Chrome on an Android phone, with nothing to install. It is new and still being tested, and installing firmware from it isn't recommended.
 - **Nix:** `nix run github:JackMechem/open-stomp-manager/stable`
 - Stuck, or something not working? Ask on the [Open Stomp Discord](https://discord.gg/PRADes59ZH).
 - First-run steps for each system: [Install](/manager/install). All files and older versions: the
