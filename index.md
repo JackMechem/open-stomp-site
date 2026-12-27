@@ -13,6 +13,10 @@ hero:
     - theme: brand
       text: Install the firmware
       link: /firmware/install
+    - theme: brand
+      text: Open the Web Manager
+      link: https://open-stomp.dev/app/
+      target: _self
     - theme: alt
       text: Try it in your browser
       link: /demo
