@@ -97,7 +97,7 @@ const libPage = (p: string) =>
   ({ "CONTRIBUTING.md": "/contribute/library", "CHANGELOG.md": "/library/changelog", "docs/compatibility.md": "/compatibility" })[p] ??
   md2page(p, "docs/library", "/library") ?? md2page(p, "docs/protocol", "/protocol") ?? md2page(p, "docs/nam", "/nam");
 const sitePage = (p: string) =>
-  ({ "download.md": "/download", "compatibility.md": "/compatibility", "contribute.md": "/contribute/", "cleanup-cycle.md": "/contribute/cleanup-cycle" })[p];
+  ({ "download.md": "/download", "compatibility.md": "/compatibility", "ios.md": "/ios", "contribute.md": "/contribute/", "cleanup-cycle.md": "/contribute/cleanup-cycle" })[p];
 
 // The effects library (open-stomp-effects, its main branch in both sets of docs): each effects/<id>/ has the effect's
 // effect.h and a README.md (the effect's name as its title, a one-paragraph description, then its knobs).
@@ -383,6 +383,7 @@ const manager: DefaultTheme.SidebarItem[] = [
       { text: "Install", link: "/manager/install" },
       { text: "Connect your pedal", link: "/manager/connect" },
       ...mgrPages([["web", "In the browser"]]),
+      { text: "iPhone and iPad", link: "/ios" },
     ],
   },
   {
