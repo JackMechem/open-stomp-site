@@ -2,7 +2,7 @@
 
 The website at [open-stomp.dev](https://open-stomp.dev): [VitePress](https://vitepress.dev), on GitHub Pages.
 
-Its own pages are the home page, [Download](download.md), [Compatibility](compatibility.md), the
+Its own pages are the home page, [Download](download.md), [Compatibility](compatibility.md), [iPhone and iPad](ios.md), the
 [Contribute](contribute.md) overview and [the cleanup cycle](cleanup-cycle.md). Everything else is kept next to the code it describes, and copied in when the
 site builds:
 
