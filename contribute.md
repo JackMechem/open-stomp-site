@@ -13,6 +13,7 @@ Each repository has its own contributing guide. Start with the one for the part 
 |---|---|---|
 | The firmware: everything that runs on the pedal with Open Stomp, and its user guide | [open-stomp-firmware](https://github.com/JackMechem/open-stomp-firmware) | [Contributing to the firmware](/contribute/firmware), then [Firmware architecture](/contribute/firmware-architecture) |
 | An effect for anyone to install from the Manager | [open-stomp-effects](https://github.com/JackMechem/open-stomp-effects) | [The effects repository](/contribute/effects), and the firmware's [effect SDK](/firmware/sdk) |
+| A shell: another look for the pedal's screens | Your own; share the `.osshell` file | The firmware's [shell SDK](/firmware/shell-sdk) (a draft) |
 | Open Stomp Manager, the desktop app | [open-stomp-manager](https://github.com/JackMechem/open-stomp-manager) | [Contributing to the Manager](/contribute/manager), then [Building](/manager/building) and [Architecture](/manager/architecture) |
 | The library for SORAN's firmware, its protocol docs and NAM / IR conversion | [open-stomp-lib](https://github.com/JackMechem/open-stomp-lib) | [Contributing to the library](/contribute/library), then the [Protocol](/protocol/) pages |
 | This website | [open-stomp-site](https://github.com/JackMechem/open-stomp-site) | [The website](/contribute/site) |
