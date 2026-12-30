@@ -371,6 +371,7 @@ const firmware: DefaultTheme.SidebarItem[] = [
       ...(existsSync(join(FIRMWARE, "docs", "guide", "effect-modules.md")) ? [{ text: "Effect modules", link: "/firmware/effect-modules" }] : []),
       ...(existsSync(join(FIRMWARE, "docs", "guide", "shells.md")) ? [{ text: "Shells", link: "/firmware/shells" }] : []),
       ...(existsSync(join(FIRMWARE, "docs", "guide", "shells.md")) ? [{ text: "The Experimental shell", link: "/firmware/new-interface" }] : []),
+      ...(existsSync(join(FIRMWARE, "docs", "guide", "doom.md")) ? [{ text: "Doom", link: "/firmware/doom" }] : []),
       ...(hasEffects ? [{ text: "Effects library", link: "/firmware/effects-library" }] : []),
       ...(existsSync(join(FIRMWARE, "docs", "guide", "faq.md")) ? [{ text: "FAQ and troubleshooting", link: "/firmware/faq" }] : []),
       ...(existsSync(join(FIRMWARE, "firmware", "sdk", "README.md")) ? [{ text: "Writing effects (SDK)", link: "/firmware/sdk" }] : []),
