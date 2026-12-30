@@ -6,7 +6,8 @@ import { CHANNEL, DISCORD, EFFECTS, FIRMWARE, GH, LIB, MANAGER, SITE } from "./s
 // The site's own pages are the home page, Download and Compatibility. The rest live next to the code they describe and
 // are copied in when the site builds (git-ignored here):
 //   firmware/                   open-stomp-firmware's docs/guide (its README.md is the section's index), and its
-//                               effect SDK's guide (firmware/sdk/README.md) as firmware/sdk.md when there is one;
+//                               effect SDK's guide (firmware/sdk/README.md) as firmware/sdk.md and its shell SDK's
+//                               (firmware/sdk/shell/README.md) as firmware/shell-sdk.md, when there is one;
 //                               firmware/effects-library.md: this repository's effects-library.md with every effect
 //                               of open-stomp-effects (effectsLibrary())
 //   manager/                    open-stomp-manager's docs, and its CHANGELOG.md
@@ -59,10 +60,12 @@ function changelog(repoDir: string, repo: string, out: string) {
 // A page from a repository's root or its docs that isn't in a copied section (CONTRIBUTING.md, docs/dev/...): its
 // relative links go to the site's page for that file when there is one (page()), else to the file on GitHub.
 // Returns whether the file was there.
-function repoPage(repoDir: string, repo: string, file: string, out: string, page: (path: string) => string | undefined) {
+// (images: its pictures, images/..., are copied beside the page and keep their links)
+function repoPage(repoDir: string, repo: string, file: string, out: string, page: (path: string) => string | undefined, images = false) {
   const from = join(repoDir, file);
   if (!existsSync(from)) return false;
-  writeFileSync(out, local(repoLinks(readFileSync(from, "utf8"), repo, file, page)));
+  const md = readFileSync(from, "utf8");
+  writeFileSync(out, local(repoLinks(images ? md.replace(/\]\(images\//g, "](/firmware/images/") : md, repo, file, page)));
   return true;
 }
 // a file's relative links (file: its path from the repository's root): to page(path) when that has one, else GitHub
@@ -90,6 +93,7 @@ const CONTRIB_FIRMWARE: Record<string, string> = {
 };
 const firmwarePage = (p: string) =>
   CONTRIB_FIRMWARE[p] ? `/contribute/${CONTRIB_FIRMWARE[p]}` : p === "firmware/sdk/README.md" ? "/firmware/sdk"
+    : p === "firmware/sdk/shell/README.md" ? "/firmware/shell-sdk"
     : p === "CHANGELOG.md" && fwChangelog ? "/firmware/changelog" : md2page(p, "docs/guide", "/firmware");
 const managerPage = (p: string) =>
   ({ "CONTRIBUTING.md": "/contribute/manager", "CHANGELOG.md": "/manager/changelog" })[p] ?? md2page(p, "docs", "/manager");
@@ -228,8 +232,11 @@ function contribute() {
 const syncs: Record<string, () => void> = {
   [join(FIRMWARE, "docs", "guide")]: () => {
     copyDocs(join(FIRMWARE, "docs", "guide"), join(SITE, "firmware"), { "README.md": "index.md" });
-    const sdk = join(FIRMWARE, "firmware", "sdk", "README.md");
-    if (existsSync(sdk)) writeFileSync(join(SITE, "firmware", "sdk.md"), local(readFileSync(sdk, "utf8")));
+    repoPage(FIRMWARE, "open-stomp-firmware", "firmware/sdk/README.md", join(SITE, "firmware", "sdk.md"), firmwarePage);
+    // (its pictures go beside the guide's: images/shell-*.png)
+    const shellImages = join(FIRMWARE, "firmware", "sdk", "shell", "images");
+    if (existsSync(shellImages)) cpSync(shellImages, join(SITE, "firmware", "images"), { recursive: true });
+    repoPage(FIRMWARE, "open-stomp-firmware", "firmware/sdk/shell/README.md", join(SITE, "firmware", "shell-sdk.md"), firmwarePage, true);
     changelog(FIRMWARE, "open-stomp-firmware", join(SITE, "firmware", "changelog.md"));
     // the home page's screen pictures, as public files (a hero image isn't bundled)
     rmSync(join(SITE, "public", "screens"), { recursive: true, force: true });
@@ -362,9 +369,12 @@ const firmware: DefaultTheme.SidebarItem[] = [
       { text: "Settings", link: "/firmware/settings" },
       { text: "DSP load and overloads", link: "/firmware/dsp-load" },
       ...(existsSync(join(FIRMWARE, "docs", "guide", "effect-modules.md")) ? [{ text: "Effect modules", link: "/firmware/effect-modules" }] : []),
+      ...(existsSync(join(FIRMWARE, "docs", "guide", "shells.md")) ? [{ text: "Shells", link: "/firmware/shells" }] : []),
+      ...(existsSync(join(FIRMWARE, "docs", "guide", "shells.md")) ? [{ text: "The Experimental shell", link: "/firmware/new-interface" }] : []),
       ...(hasEffects ? [{ text: "Effects library", link: "/firmware/effects-library" }] : []),
       ...(existsSync(join(FIRMWARE, "docs", "guide", "faq.md")) ? [{ text: "FAQ and troubleshooting", link: "/firmware/faq" }] : []),
       ...(existsSync(join(FIRMWARE, "firmware", "sdk", "README.md")) ? [{ text: "Writing effects (SDK)", link: "/firmware/sdk" }] : []),
+      ...(existsSync(join(FIRMWARE, "firmware", "sdk", "shell", "README.md")) ? [{ text: "Writing shells (SDK)", link: "/firmware/shell-sdk" }] : []),
       ...(fwChangelog ? [{ text: "Changelog", link: "/firmware/changelog" }] : []),
       { text: "Releases", link: `${GH}/open-stomp-firmware/releases`, target: "_blank" },
     ],
@@ -424,6 +434,7 @@ const osPages = mgrPages([
   ["open-stomp-sound", "Sound and presets"],
   ["open-stomp-models", "Models, IRs and modules"],
   ["open-stomp-pedal", "Pedal settings, screen and status"],
+  ["effect-builder", "Effect Builder"],
 ]);
 if (osPages.length) manager.splice(2, 0, { text: "Open Stomp firmware", items: osPages });
 
@@ -438,6 +449,7 @@ const contributeBar: DefaultTheme.SidebarItem[] = [
       ...(hasFw("CONTRIBUTING.md") ? [{ text: "Contributing", link: "/contribute/firmware" }] : []),
       ...(hasFw("docs/dev/architecture.md") ? [{ text: "Architecture", link: "/contribute/firmware-architecture" }] : []),
       ...(hasFw("docs/dev/features.md") ? [{ text: "Features: how and why", link: "/contribute/firmware-features" }] : []),
+      ...(hasFw("firmware/sdk/shell/README.md") ? [{ text: "Writing shells (SDK)", link: "/firmware/shell-sdk" }] : []),
       { text: "Versions and releases", link: "/contribute/firmware-versions" },
     ],
   },
@@ -626,6 +638,7 @@ export default defineConfig<DefaultTheme.Config & { appVersion: string; fwVersio
         if (filePath === "firmware/effects-library.md") return `${gh}/open-stomp-site/edit/main/effects-library.md`;
         if (filePath === "firmware/index.md") return `${gh}/open-stomp-firmware/edit/main/docs/guide/README.md`;
         if (filePath === "firmware/sdk.md") return `${gh}/open-stomp-firmware/edit/main/firmware/sdk/README.md`;
+        if (filePath === "firmware/shell-sdk.md") return `${gh}/open-stomp-firmware/edit/main/firmware/sdk/shell/README.md`;
         if (filePath === "firmware/changelog.md") return `${gh}/open-stomp-firmware/edit/main/CHANGELOG.md`;
         if (filePath.startsWith("firmware/")) return `${gh}/open-stomp-firmware/edit/main/docs/guide/${filePath.slice(9)}`;
         if (filePath === "manager/changelog.md") return `${gh}/open-stomp-manager/edit/main/CHANGELOG.md`;
